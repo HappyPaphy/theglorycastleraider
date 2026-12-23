@@ -1,0 +1,16 @@
+Blender version: 5.2.0 LTS (build fbe6228777e7), Linux x64, as the Python module bpy 5.2.0 (download.blender.org was blocked)
+Scripts and data: unchanged
+
+Pixel comparison with check/ (ShieldGuard, 3 looks, idle and walk, view 45, decoded RGBA):
+3 of 116180064 pixels differ (0.000003%); 3 of 7579344 drawn pixels (0.00004%)
+one pixel in each of the three idle pictures, none in the three walk pictures
+
+New PNG files: 546, in 14 view jobs with 3 looks each
+ShieldGuard 135 180: 90
+BellMonk 45 90 135 180: 156
+Crossbowman 45 90 135 180: 156
+TorchPeasant 45 90 135 180: 144
+Every animation in motions.json has one PNG for each look and view.
+
+FAILED lines: none
+Cell-edge lines: none
