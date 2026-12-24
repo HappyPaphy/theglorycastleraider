@@ -905,9 +905,13 @@ PrefabInstance:
       value: Input_UI Toggle Loadout
       objectReference: {fileID: 0}
     - target: {fileID: 7411133707959285392, guid: 439e65dcb3b64ed4f9c617d464ed7471, type: 3}
+      propertyPath: lowHealthFade
+      value: 0.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 7411133707959285392, guid: 439e65dcb3b64ed4f9c617d464ed7471, type: 3}
       propertyPath: postProcessVolume
       value: 
-      objectReference: {fileID: 759029101}
+      objectReference: {fileID: 0}
     - target: {fileID: 8148180855469415424, guid: 439e65dcb3b64ed4f9c617d464ed7471, type: 3}
       propertyPath: m_Name
       value: GameManager
@@ -1929,6 +1933,7 @@ MonoBehaviour:
   canvasGroup_ProceedNextFloor: {fileID: 1483945324}
   canvasGroup_BlackFadeUI: {fileID: 4643094}
   eliteEnemiesEnabled: 1
+  buildFirstFloor: 1
   isPlayerInTheLastRoom: 0
 --- !u!4 &1948385173
 Transform:

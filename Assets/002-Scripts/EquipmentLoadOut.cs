@@ -83,9 +83,65 @@ public class EquipmentLoadOut : MonoBehaviour
 
     public static EquipmentLoadOut instance;
 
+    [Header("New Loadout Screen")]
+    [Tooltip("Use the new one-screen loadout + inventory (prefab Resources/Loadout/LoadoutScreen, made from your UI art). " +
+             "Off = the old Loadout / Inventory frames on this canvas.")]
+    [SerializeField] private bool useNewScreen = true;
+    private LoadoutScreenUI screen;
+    private bool screenMissing;
+
     private void Awake()
     {
         instance = this;
+    }
+
+    private void OnDestroy()
+    {
+        if (screen != null) { Destroy(screen.gameObject); }
+    }
+
+    /// <summary>The new screen (made from the prefab the first time it's needed), or null if it's off / missing.</summary>
+    private LoadoutScreenUI NewScreen
+    {
+        get
+        {
+            if (!useNewScreen) { return null; }
+            if (screen == null && !screenMissing)
+            {
+                LoadoutScreenUI prefab = Resources.Load<LoadoutScreenUI>(LoadoutScreenUI.ResourcePath);
+                if (prefab == null)
+                {
+                    screenMissing = true;
+                    Debug.LogWarning("[Loadout] Resources/" + LoadoutScreenUI.ResourcePath + " is missing: using the old loadout. " +
+                                     "Tools > UI > Build Loadout Screen makes it.");
+                    return null;
+                }
+                screen = Instantiate(prefab);
+                screen.name = prefab.name;
+                screen.gameObject.SetActive(false);
+            }
+            return screen;
+        }
+    }
+
+    public void OpenScreen()
+    {
+        LoadoutScreenUI s = NewScreen;
+        if (s == null) { return; }
+        Coop.SetTimeScale(0f);
+        isPanelActive = true;
+        isInInventoryMenu = false;
+        s.Show();
+        InputSchemeManager.instance.OnInputActiveChange.Invoke();
+    }
+
+    public void CloseScreen()
+    {
+        if (screen != null) { screen.Hide(); }
+        Coop.SetTimeScale(1f);
+        isPanelActive = false;
+        isInInventoryMenu = false;
+        InputSchemeManager.instance.OnInputActiveChange.Invoke();
     }
     private void Start()
     {
@@ -115,6 +171,13 @@ public class EquipmentLoadOut : MonoBehaviour
         {
             InputSchemeManager.instance.IsToggleLoadoutPressed = false;
 
+            // New one-screen loadout
+            if (NewScreen != null)
+            {
+                if (screen.IsOpen) { CloseScreen(); } else { OpenScreen(); }
+                return;
+            }
+
             if (panel_Inventory.activeInHierarchy)
             {
                 CloseInventoryCategory();
@@ -123,7 +186,7 @@ public class EquipmentLoadOut : MonoBehaviour
             }
             else if (!panel_Loadout.activeInHierarchy)
             {
-                Time.timeScale = 0f;
+                Coop.SetTimeScale(0f);
                 RefreshUI();
                 ClearDetailsPanel();
 
@@ -136,7 +199,7 @@ public class EquipmentLoadOut : MonoBehaviour
             }
             else if(panel_Loadout.activeInHierarchy)
             {
-                Time.timeScale = 1f;
+                Coop.SetTimeScale(1f);
                 panel_Loadout.SetActive(false);
                 isPanelActive = false;
 
@@ -151,6 +214,8 @@ public class EquipmentLoadOut : MonoBehaviour
     public void RefreshUI()
     {
         if (PlayerWeaponManager.instance == null) return;
+
+        if (screen != null && screen.IsOpen) { screen.Refresh(); }
 
         // 1. Right Hand Weapons
         for (int i = 0; i < rightHandSlots.Length; i++)

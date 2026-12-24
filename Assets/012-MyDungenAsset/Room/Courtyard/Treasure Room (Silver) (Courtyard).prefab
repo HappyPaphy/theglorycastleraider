@@ -64,6 +64,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 8dad4cdac0f8da3408e53fd76349519e, type: 2}
+    - target: {fileID: 2889368470421274785, guid: f95896605edd0da4b9a0c0b171408d25, type: 3}
+      propertyPath: OverrideConnectionChance
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 4363839679434327920, guid: f95896605edd0da4b9a0c0b171408d25, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -89,7 +93,8 @@ PrefabInstance:
       value: Treasure Room (Silver) (Courtyard)
       objectReference: {fileID: 0}
     m_RemovedComponents: []
-    m_RemovedGameObjects: []
+    m_RemovedGameObjects:
+    - {fileID: 8631120216618179202, guid: f95896605edd0da4b9a0c0b171408d25, type: 3}
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: f95896605edd0da4b9a0c0b171408d25, type: 3}

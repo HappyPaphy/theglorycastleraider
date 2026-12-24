@@ -1,0 +1,102 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1e539e8914d9274686e980fd907862d, type: 3}
+  m_Name: FloorRouteSettings
+  m_EditorClassIdentifier: Assembly-CSharp::FloorRouteSettings
+  routes:
+  - title: VAULT
+    description: '+1 treasure room
+
+      More elites (+15%)'
+    icon: {fileID: 21300000, guid: 53e19e8705e311049af48fb5611a13a6, type: 3}
+    color: {r: 1, g: 0.82, b: 0.35, a: 1}
+    weight: 1
+    extraRoom: 1
+    extraRoomCount: 1
+    coinMultiplier: 1
+    eliteChanceBonus: 0.15
+    healOnArrival: 0
+  - title: MARKET
+    description: '+1 shop
+
+      Enemies drop fewer coins (-20%)'
+    icon: {fileID: 0}
+    color: {r: 0.55, g: 0.85, b: 1, a: 1}
+    weight: 1
+    extraRoom: 2
+    extraRoomCount: 1
+    coinMultiplier: 0.8
+    eliteChanceBonus: 0
+    healOnArrival: 0
+  - title: SANCTUM
+    description: '+1 shrine, heal 35% on arrival
+
+      Fewer coins (-30%)'
+    icon: {fileID: -765856978, guid: d443114fb77e54246a8a92492b54239c, type: 3}
+    color: {r: 0.6, g: 1, b: 0.65, a: 1}
+    weight: 1
+    extraRoom: 3
+    extraRoomCount: 1
+    coinMultiplier: 0.7
+    eliteChanceBonus: 0
+    healOnArrival: 0.35
+  - title: BLOODPATH
+    description: '+1 challenge room, coins x1.75
+
+      More elites (+25%)'
+    icon: {fileID: 21300000, guid: 4a37d467ea45cf041b3edae4a2a7e694, type: 3}
+    color: {r: 1, g: 0.38, b: 0.32, a: 1}
+    weight: 1
+    extraRoom: 4
+    extraRoomCount: 1
+    coinMultiplier: 1.75
+    eliteChanceBonus: 0.25
+    healOnArrival: 0
+  - title: RESPITE
+    description: 'Heal 50% on arrival
+
+      Fewer coins (-25%)'
+    icon: {fileID: -765856978, guid: d443114fb77e54246a8a92492b54239c, type: 3}
+    color: {r: 0.6, g: 1, b: 0.65, a: 1}
+    weight: 1
+    extraRoom: 0
+    extraRoomCount: 1
+    coinMultiplier: 0.75
+    eliteChanceBonus: 0
+    healOnArrival: 0.5
+  - title: HUNT
+    description: 'Coins x2
+
+      More elites (+30%)'
+    icon: {fileID: 21300000, guid: 4a37d467ea45cf041b3edae4a2a7e694, type: 3}
+    color: {r: 1, g: 0.38, b: 0.32, a: 1}
+    weight: 1
+    extraRoom: 0
+    extraRoomCount: 1
+    coinMultiplier: 2
+    eliteChanceBonus: 0.3
+    healOnArrival: 0
+  minRouteExits: 2
+  maxRouteExits: 3
+  noExitsOnBossFloors: 1
+  exitRooms:
+  - flowNameContains: Prison
+    tileSet: {fileID: 11400000, guid: c3ce7a949e4206943ba3170e69aadd5d, type: 2}
+  - flowNameContains: Castle
+    tileSet: {fileID: 11400000, guid: a0415753c2b0f01439dd44fb9f08a349, type: 2}
+  - flowNameContains: Courtyard
+    tileSet: {fileID: 11400000, guid: 9881a76c0fffffd48a2f32fe9be2d7da, type: 2}
+  exitRoomPathDepth: {x: 0, y: 0.7}
+  hudPrefab: {fileID: 6077288096850003063, guid: 40d9e71e29f98414c8d5903207580b15, type: 3}
+  normalExitTitle: ONWARD
+  normalExitDescription: The next floor as it is
+  arrivalPrefix: 

@@ -114,6 +114,7 @@ public class Fracture : MonoBehaviour
     {
         if (!isCanBeDamage) return;
         if (currentHealth <= 0) return;
+        CoopWorld.Damaged(this, damage, hitPoint == default ? transform.position : hitPoint, lastHitDirection); // the other players see it too
 
         currentHealth -= damage;
 

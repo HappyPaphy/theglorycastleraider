@@ -1,5 +1,26 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-5251876428500967195
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dd7470a9f916fe347a42468fcbfd411b, type: 3}
+  m_Name: PS1 Look
+  m_EditorClassIdentifier: Assembly-CSharp::PS1LookFeature
+  m_Active: 0
+  settings:
+    enabled: 0
+    blur: 0.4
+    colorBits: 5
+    dither: 0.25
+    injectionPoint: 600
+    showInSceneView: 0
+  shader: {fileID: 4800000, guid: 8baa87f93892ffb4aa50d2f2184a18ee, type: 3}
 --- !u!114 &-4708147007672308162
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -92,7 +113,8 @@ MonoBehaviour:
   - {fileID: -4708147007672308162}
   - {fileID: 6471391004581032081}
   - {fileID: -4491153586577569909}
-  m_RendererFeatureMap: ad6b866f10d7b46c9f3b85394915e2313eae5fc93d4da9be91f0b5eed4ffce598b8752b09b37acc1
+  - {fileID: -5251876428500967195}
+  m_RendererFeatureMap: ad6b866f10d7b46c9f3b85394915e2313eae5fc93d4da9be91f0b5eed4ffce598b8752b09b37acc1e5e0f3c236961db7
   m_UseNativeRenderPass: 1
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}

@@ -132,6 +132,11 @@ public class EnemyThief : EnemyEntity
         ChooseAnimation();
         HandleState();
         HandleBalance();
+        if (currentState == EnemyThiefState.BlockLeft || currentState == EnemyThiefState.BlockRight || currentState == EnemyThiefState.BlockKick ||
+            currentState == EnemyThiefState.DamageLeft || currentState == EnemyThiefState.DamageRight)
+        {
+            anim.speed = 1f; // block / hit animations always play at normal speed (not the 1.8x run speed)
+        }
         HandleExecute();
         HandleGoreAnimController();
 
@@ -142,7 +147,7 @@ public class EnemyThief : EnemyEntity
     {
         if (isDied) { return; }
         if (playerTransform == null) { return; }
-        if (PlayerController.instance.CharacterHealthComponent.CurrentHP <= 0) { return; }
+        if (TargetIsDown) { return; }
 
         bool playerInReach = PhysicsQuery.Any(transform.position, preAttackRadius, playerLayer);
 
@@ -383,11 +388,11 @@ public class EnemyThief : EnemyEntity
 
         if(isLeftHand)
         {
-            damageKnockbackForce = PlayerWeaponManager.instance.leftHandWeapon.damageKnockbackForce;
+            damageKnockbackForce = CoopEnemies.WeaponKnockback(true);
         }
         else
         {
-            damageKnockbackForce = PlayerWeaponManager.instance.rightHandWeapon.damageKnockbackForce;
+            damageKnockbackForce = CoopEnemies.WeaponKnockback(false);
         }
 
         ApplyKnockback(damageKnockbackForce);
@@ -478,7 +483,7 @@ public class EnemyThief : EnemyEntity
         {
             if (isKicked)
             {
-                { var hitState = Random.value < 0.5f ? EnemyThiefState.DamageLeft : EnemyThiefState.DamageRight; bool sameSide = hitState == currentState; currentState = hitState; if (sameSide) { ReplayHitAnimation(anim); } } // same side again: replay the hit instead of freezing
+                { var hitState = Random.value < 0.5f ? EnemyThiefState.DamageLeft : EnemyThiefState.DamageRight; currentState = hitState; hitRestart = true; } // replays from the 1st frame if it's the same side again (ChooseAnimation)
                 BruteHitTimer();
                 if (ObjectPoolingManager.instance != null) { ObjectPoolingManager.instance.SpawnObject("Blood", eyesTransform.position); }
                 SoundManager.instance.HumanSound_Grunt(sprRndr.transform.position);
@@ -523,7 +528,7 @@ public class EnemyThief : EnemyEntity
 
         if(!isStunned)
         {
-            { var hitState = isLeft ? EnemyThiefState.DamageLeft : EnemyThiefState.DamageRight; bool sameSide = hitState == currentState; currentState = hitState; if (sameSide) { ReplayHitAnimation(anim); } } // same side again: replay the hit instead of freezing
+            { var hitState = isLeft ? EnemyThiefState.DamageLeft : EnemyThiefState.DamageRight; currentState = hitState; hitRestart = true; } // replays from the 1st frame if it's the same side again (ChooseAnimation)
             stateTimer = damageStunDuration;
         }
 
@@ -555,11 +560,11 @@ public class EnemyThief : EnemyEntity
 
         if (isLeftHand)
         {
-            damageKnockbackForce = PlayerWeaponManager.instance.leftHandWeapon.damageKnockbackForce;
+            damageKnockbackForce = CoopEnemies.WeaponKnockback(true);
         }
         else
         {
-            damageKnockbackForce = PlayerWeaponManager.instance.rightHandWeapon.damageKnockbackForce;
+            damageKnockbackForce = CoopEnemies.WeaponKnockback(false);
         }
 
         ApplyKnockback(damageKnockbackForce);
@@ -573,7 +578,7 @@ public class EnemyThief : EnemyEntity
 
         if (!isStunned)
         {
-            { var hitState = isLeft ? EnemyThiefState.DamageLeft : EnemyThiefState.DamageRight; bool sameSide = hitState == currentState; currentState = hitState; if (sameSide) { ReplayHitAnimation(anim); } } // same side again: replay the hit instead of freezing
+            { var hitState = isLeft ? EnemyThiefState.DamageLeft : EnemyThiefState.DamageRight; currentState = hitState; hitRestart = true; } // replays from the 1st frame if it's the same side again (ChooseAnimation)
             stateTimer = damageStunDuration;
         }
 
@@ -646,6 +651,7 @@ public class EnemyThief : EnemyEntity
     private void BlockKick()
     {
         currentState = EnemyThiefState.BlockKick;
+        hitRestart = true; // blocks again: replay the block from its 1st frame
         stateTimer = blockKickDuration;
         SafeStopAgent(true);
         if (ObjectPoolingManager.instance != null) { ObjectPoolingManager.instance.SpawnObject("Spark", eyesTransform.position); }
@@ -657,6 +663,7 @@ public class EnemyThief : EnemyEntity
         if(isStunned) { return; }
 
         currentState = isLeft ? EnemyThiefState.BlockLeft : EnemyThiefState.BlockRight;
+        hitRestart = true; // same side again: replay the block from its 1st frame
         stateTimer = blockDuration;
 
         if (ObjectPoolingManager.instance != null)
@@ -716,7 +723,7 @@ public class EnemyThief : EnemyEntity
         {
             case EnemyThiefState.Idle:
                 {
-                    SafeStopAgent(true);
+                    if (!CalmWalking) { SafeStopAgent(true); }
 
                     if (isPlayerDetected)
                     {
@@ -747,9 +754,9 @@ public class EnemyThief : EnemyEntity
                         break;
                     }
 
-                    if (PlayerController.instance != null)
+                    if (playerTransform != null)
                     {
-                        Transform target = PlayerController.instance.transform;
+                        Transform target = playerTransform;
                         SafeSetDesitinationAgent(target.position);
 
                         // Door/furniture in the way: hit it with the normal attack until it breaks
@@ -887,6 +894,7 @@ public class EnemyThief : EnemyEntity
             if(i == maxAttackComboCount - 1)
             {
                 currentState = EnemyThiefState.Attack2;
+                hitRestart = true; // Thief (no IsAttack2): the last swing replays the attack from its 1st frame
                 isOpenForParry = true;
             }
 
@@ -899,13 +907,13 @@ public class EnemyThief : EnemyEntity
             if (currentState == EnemyThiefState.Attack1 || currentState == EnemyThiefState.Attack2)
             {
                 Vector3 startPos = sprRndr.gameObject.transform.position;
-                Vector3 endPos = startPos + (sprRndr.gameObject.transform.forward * attackRange);
+                Vector3 endPos = startPos + (SwingDirection(sprRndr.transform) * attackRange);
 
                 Collider[] hitPlayers = Physics.OverlapCapsule(startPos, endPos, attackRadius, playerLayer);
 
                 if (hitPlayers.Length > 0)
                 {
-                    hitPlayers[0].GetComponent<PlayerController>().TakeSwordHit(this);
+                    Players.Strike(hitPlayers, this);
                 }
                 else
                 {
@@ -953,15 +961,35 @@ public class EnemyThief : EnemyEntity
             // 2. Switch the controller
             anim.runtimeAnimatorController = targetController;
 
-            // 3. Restore the previous state and normalized time
-            // Note: The target controller must have a state matching this hash for this to work smoothly
-            anim.Play(stateNameHash, 0, normalizedTime);
+            // 3. Restore the state. The hit that crossed the HP line has usually just switched the state
+            //    (e.g. Run -> DamageLeft) before the old animator played it, so jump straight into the state of
+            //    the current bool from its start; otherwise carry on where the old controller was.
+            int wanted = StateForBool(lastStateHash);
+            if (wanted != 0 && wanted != stateNameHash) { anim.Play(wanted, 0, 0f); }
+            else { anim.Play(stateNameHash, 0, normalizedTime); }
 
             // 4. A new controller starts with all its parameters off. Put the current state's bool back,
             //    otherwise e.g. a killing blow that also swaps the blood version leaves IsDied off and the
             //    corpse drifts back to Idle (ChooseAnimation only sets bools when the state changes).
             if (lastStateHash != 0) { anim.SetBool(lastStateHash, true); }
         }
+    }
+
+    // The animator state an "IsX" bool leads to: "IsDamageLeft" -> Base Layer.DamageLeft, "IsAttack1" -> Base Layer.Attack.
+    // 0 if the controller has no state of that name.
+    private int StateForBool(int boolHash)
+    {
+        if (boolHash == 0 || anim == null || anim.runtimeAnimatorController == null) { return 0; }
+        foreach (AnimatorControllerParameter p in anim.parameters)
+        {
+            if (p.nameHash != boolHash) { continue; }
+            string name = p.name.StartsWith("Is") ? p.name.Substring(2) : p.name;
+            int h = Animator.StringToHash("Base Layer." + name);
+            if (anim.HasState(0, h)) { return h; }
+            h = Animator.StringToHash("Base Layer." + name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9'));
+            return anim.HasState(0, h) ? h : 0;
+        }
+        return 0;
     }
 
     private static readonly Dictionary<EnemyThiefState, int> StateToHash = new Dictionary<EnemyThiefState, int>
@@ -1012,14 +1040,54 @@ public class EnemyThief : EnemyEntity
 
     private int lastStateHash; // Keep track of the last active hash
 
+    // After a jump / ladder climb: put the current state's animation back (see EnemyEntity.OnDropLinkFinished)
+    protected override void OnDropLinkFinished() => ReassertStateBool(lastStateHash, anim);
+
+    // Lost the player (loop tunnel): only while running about, not mid-attack, grabbing or hurt
+    protected override bool OnLostTrail()
+    {
+        if (isStunned || isKicked || stateTimer > 0f || (grab != null && grab.IsBusy)) { return false; }
+        if (currentState != EnemyThiefState.Idle && currentState != EnemyThiefState.Run && currentState != EnemyThiefState.Flank) { return false; }
+        currentState = EnemyThiefState.Idle;
+        return true;
+    }
+    private bool hitRestart;   // a hit / block landed: replay its animation if the state stays the same
+
+    private static readonly int IsAttack1Hash = Animator.StringToHash("IsAttack1");
+    private static readonly int IsAttack2Hash = Animator.StringToHash("IsAttack2");
+    private int hasAttack2 = -1; // -1 not checked yet, 0 no, 1 yes (the Thief's animator only has IsAttack1, the Soldier's has both)
+
+    // The Thief's animator has no IsAttack2: its last combo swing plays the IsAttack1 animation again instead
+    private int ResolveHash(int hash)
+    {
+        if (hash != IsAttack2Hash || anim == null || !anim.isActiveAndEnabled || anim.runtimeAnimatorController == null) { return hash; }
+        if (hasAttack2 < 0)
+        {
+            hasAttack2 = 0;
+            foreach (AnimatorControllerParameter p in anim.parameters) { if (p.nameHash == IsAttack2Hash) { hasAttack2 = 1; break; } }
+        }
+        return hasAttack2 == 1 ? hash : IsAttack1Hash;
+    }
+
+    protected override bool UsesStealth => true;
+    public override bool IsIdle => currentState == EnemyThiefState.Idle;
+    private EnemyThiefState Shown => currentState == EnemyThiefState.Idle && CalmWalking ? EnemyThiefState.Run : currentState; // on patrol
+
     private void ChooseAnimation()
     {
         // 1. Get the hash for the current state (the Brute has his own animator parameters)
         var stateMap = grab != null ? BruteStateToHash : StateToHash;
-        if (stateMap.TryGetValue(currentState, out int currentHash))
+        if (stateMap.TryGetValue(Shown, out int currentHash))
         {
-            // 2. Only update if the state actually changed
-            if (currentHash == lastStateHash) return;
+            currentHash = ResolveHash(currentHash);
+            // 2. Only update if the state actually changed. Same hit side again: the bool doesn't change, so the
+            //    hit animation is restarted from its 1st frame instead (on the main and blood animators).
+            if (currentHash == lastStateHash)
+            {
+                if (hitRestart) { hitRestart = false; ReplayHitAnimation(anim); }
+                return;
+            }
+            hitRestart = false; // a new state plays from its start anyway
 
             // 3. Reset the previous animation and set the new one
             if (lastStateHash != 0)

@@ -3,8 +3,10 @@ using DunGen;
 using UnityEngine;
 
 /// <summary>
-/// Hides a room's structure when it's far from the player (more than a few rooms away) or outside the camera view,
-/// and tells the RoguelikeManager which room the player is in.
+/// Hides a room (walls, floor AND furniture) when the player can't see it: outside the camera view, or both
+/// more than a few doorways away and further than the view distance. Rooms you can see across an open
+/// area (courtyards, hedge maze) stay shown even when they're many doorways away.
+/// Also tells the RoguelikeManager which room the player is in.
 ///
 /// Optimised: each room caches its bounds and renderers once; the camera frustum and the set of nearby rooms
 /// are computed once per frame for the whole dungeon (the nearby set only when the player changes room);
@@ -17,8 +19,17 @@ public class TileRenderOptimization : MonoBehaviour
     [SerializeField] private bool isThisTileStart = false;
     private const int MaxNeighborDepth = 4;
 
+    [Tooltip("Rooms closer than this to the camera (metres) are shown whenever they're in view, however many doorways away they are. " +
+             "Further away, only rooms within a few doorways are shown.")]
+    [SerializeField] private float viewDistance = 80f;
+
+    [Tooltip("No roof: while the player is in this room, every room in view is shown however far away it is. " +
+             "Rooms with \"Courtyard\" in their name are treated as open sky automatically.")]
+    [SerializeField] private bool openSky = false;
+
     // ---------- per room (cached once) ----------
     private Renderer[] structureRenderers;
+    private bool[] wasEnabled; // which renderers were on when the room was hidden (only those get turned back on)
     private Bounds bounds;
     private bool boundsReady;
     private int visibilityState = -1; // -1 unknown, 0 hidden, 1 shown
@@ -33,6 +44,11 @@ public class TileRenderOptimization : MonoBehaviour
     private static readonly Queue<(Tile tile, int depth)> SearchQueue = new Queue<(Tile, int)>();
     private static Tile nearTilesCenter;
 
+    // Last frame the player stood inside a room that has this script, and whether that room is open sky.
+    // Most courtyard rooms don't have the script at all, so "not inside any of them" also counts as open sky.
+    private static int playerInsideFrame = -10;
+    private static bool playerUnderOpenSky;
+
     private void Awake()
     {
         // Rooms made by the room builders don't fill these in: find them (the room's Tile / its Environment)
@@ -43,6 +59,8 @@ public class TileRenderOptimization : MonoBehaviour
             Transform environment = transform.Find("Environment");
             structureRoot = environment != null ? environment.gameObject : gameObject;
         }
+
+        if (name.IndexOf("Courtyard", System.StringComparison.OrdinalIgnoreCase) >= 0) { openSky = true; }
     }
 
     private void Start()
@@ -62,10 +80,17 @@ public class TileRenderOptimization : MonoBehaviour
             RoguelikeManager.instance.allDungeonTiles.Add(tile);
         }
 
-        if (structureRoot != null)
+        // Everything in the room, not just the structure, so furniture never floats when the walls are hidden.
+        // Enemies are left alone (they manage their own sprites).
+        Transform root = tile != null ? tile.transform : (structureRoot != null ? structureRoot.transform : transform);
+        Renderer[] all = root.GetComponentsInChildren<Renderer>(true);
+        var list = new List<Renderer>(all.Length);
+        foreach (Renderer r in all)
         {
-            structureRenderers = structureRoot.GetComponentsInChildren<Renderer>(true);
+            if (r != null && r.GetComponentInParent<EnemyEntity>(true) == null) { list.Add(r); }
         }
+        structureRenderers = list.ToArray();
+        wasEnabled = new bool[structureRenderers.Length];
     }
 
     private void Update()
@@ -88,16 +113,26 @@ public class TileRenderOptimization : MonoBehaviour
         RoguelikeManager manager = RoguelikeManager.instance;
         if (manager == null) { return; }
 
-        // 1. Nearby? (within a few rooms of the player's room)
-        if (!IsTileWithinDepthRange(manager))
+        if (!RefreshFrustum()) { return; }
+
+        // 1. In the camera view?
+        if (!GeometryUtility.TestPlanesAABB(FrustumPlanes, bounds))
         {
             SetStructureVisible(false);
             return;
         }
 
-        // 2. In the camera view?
-        if (!RefreshFrustum()) { return; }
-        SetStructureVisible(GeometryUtility.TestPlanesAABB(FrustumPlanes, bounds));
+        // 2. Under open sky you can see far: show every room in view
+        bool outdoors = playerUnderOpenSky || Time.frameCount - playerInsideFrame > 2;
+        if (outdoors)
+        {
+            SetStructureVisible(true);
+            return;
+        }
+
+        // 3. Indoors: close enough to see, or within a few doorways of the player's room
+        bool close = bounds.SqrDistance(mainCam.transform.position) <= viewDistance * viewDistance;
+        SetStructureVisible(close || IsTileWithinDepthRange(manager));
     }
 
     // Camera frustum, computed once per frame for all rooms (non-allocating)
@@ -156,20 +191,38 @@ public class TileRenderOptimization : MonoBehaviour
     {
         int state = visible ? 1 : 0;
         if (state == visibilityState || structureRenderers == null) { return; }
+        bool first = visibilityState == -1;
         visibilityState = state;
+        if (first && visible) { return; } // starts shown: leave everything as the room set it up
 
         for (int i = 0; i < structureRenderers.Length; i++)
         {
-            if (structureRenderers[i] != null) { structureRenderers[i].enabled = visible; }
+            Renderer r = structureRenderers[i];
+            if (r == null) { continue; }
+            if (!visible)
+            {
+                wasEnabled[i] = r.enabled; // something switched off on purpose stays off
+                r.enabled = false;
+            }
+            else if (wasEnabled[i])
+            {
+                r.enabled = true;
+            }
         }
     }
 
     private void CheckPlayerPosition()
     {
         RoguelikeManager manager = RoguelikeManager.instance;
-        if (manager == null || playerTransform == null || manager.currentActiveTile == tile) { return; }
+        if (manager == null || playerTransform == null || !boundsReady) { return; }
+        if (!bounds.Contains(playerTransform.position)) { return; }
 
-        if (bounds.Contains(playerTransform.position))
+        // Rooms overlap a little at doorways: indoor wins, so the open-sky view only kicks in once you're out
+        if (playerInsideFrame != Time.frameCount) { playerUnderOpenSky = openSky; }
+        else { playerUnderOpenSky &= openSky; }
+        playerInsideFrame = Time.frameCount;
+
+        if (manager.currentActiveTile != tile)
         {
             manager.ChangeCurrentTile(tile);
         }

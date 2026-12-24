@@ -44,7 +44,7 @@ public static class RunSummaryUI
 
         const float w = 620f, h = 720f;
         RectTransform panel = MetaUI.Box("Panel", canvas.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(w, h));
-        MetaUI.Image(panel, MetaUI.Panel);
+        MetaUI.PanelImage(panel);
         RectTransform accent = MetaUI.Box("Accent", panel, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(w, 5f));
         MetaUI.Image(accent, MetaUI.Gold);
 
@@ -79,12 +79,12 @@ public static class RunSummaryUI
 
         // Next unlock
         y -= 18f;
-        MetaUnlocks.Unlock next = MetaUnlocks.NextGoal();
+        CampUnlock next = MetaUnlocks.NextGoal();
         if (next != null)
         {
             int cost = MetaProgress.NextCost(next);
             bool ready = MetaProgress.Emeralds >= cost;
-            MetaUI.Label(Row(32f), ready ? $"Ready to unlock: {next.name}" : $"Next unlock: {next.name}", 22f, ready ? MetaUI.Good : MetaUI.Text);
+            MetaUI.Label(Row(32f), ready ? $"Ready to unlock: {next.DisplayName}" : $"Next unlock: {next.DisplayName}", 22f, ready ? MetaUI.Good : MetaUI.Text);
             MetaUI.Bar(Row(18f), cost > 0 ? (float)MetaProgress.Emeralds / cost : 1f, ready ? MetaUI.Good : MetaUI.Gold);
             MetaUI.Label(Row(30f), $"{Mathf.Min(MetaProgress.Emeralds, cost)} / {cost} Emeralds", 18f, MetaUI.Dim, TextAlignmentOptions.MidlineRight);
         }

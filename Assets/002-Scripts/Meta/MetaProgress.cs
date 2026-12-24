@@ -10,7 +10,7 @@ using UnityEngine;
 public static class MetaProgress
 {
     private const int SaveVersion = 2; // 2: Glory became Emeralds
-    private static string SavePath => Path.Combine(Application.persistentDataPath, "meta.json");
+    private static string SavePath => CoopStart.SaveFile; // meta.json (player 2 on the same PC has a file of their own)
 
     [Serializable]
     private class UnlockLevel { public string id; public int level; }
@@ -60,16 +60,16 @@ public static class MetaProgress
         return 0;
     }
 
-    public static bool IsMaxed(MetaUnlocks.Unlock unlock) => GetLevel(unlock.id) >= unlock.MaxLevel;
+    public static bool IsMaxed(CampUnlock unlock) => GetLevel(unlock.id) >= unlock.MaxLevel;
 
     /// <summary>Emerald cost of the next level, or -1 if maxed.</summary>
-    public static int NextCost(MetaUnlocks.Unlock unlock)
+    public static int NextCost(CampUnlock unlock)
     {
         int level = GetLevel(unlock.id);
         return level < unlock.MaxLevel ? unlock.costs[level] : -1;
     }
 
-    public static bool TryBuy(MetaUnlocks.Unlock unlock)
+    public static bool TryBuy(CampUnlock unlock)
     {
         int cost = NextCost(unlock);
         if (cost < 0 || Data.emeralds < cost) { return false; }
@@ -115,7 +115,7 @@ public static class MetaProgress
 
     public static void CheatUnlockAll()
     {
-        foreach (MetaUnlocks.Unlock u in MetaUnlocks.All) { SetLevel(u.id, u.MaxLevel); }
+        foreach (CampUnlock u in MetaUnlocks.All) { SetLevel(u.id, u.MaxLevel); }
         Save();
         OnChanged?.Invoke();
     }

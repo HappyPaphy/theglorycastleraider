@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 /// <summary>
@@ -34,12 +35,12 @@ public class ChallengeRoom : MonoBehaviour
     public ChallengeDefinition Challenge => challenge;
     public State CurrentState => state;
     public int CurrentWave => currentWave;
-    public int AliveCount => alive.Count;
+    public int AliveCount => Coop.IsClient ? aliveThere : alive.Count;
 
     private void Start()
     {
         settings = ChallengeSettings.Load();
-        if (challenge == null && settings != null) { challenge = Roll(); }
+        if (challenge == null && settings != null) { using (new CoopRandom("challenge", transform.position)) { challenge = Roll(); } }
 
         if (challenge == null)
         {
@@ -86,6 +87,7 @@ public class ChallengeRoom : MonoBehaviour
     public void Begin()
     {
         if (state != State.Ready || challenge == null) { return; }
+        if (Coop.IsClient && !startedThere) { CoopWorld.AskChallenge(this); return; } // co-op: the host's PC runs the fight
 
         state = State.Running;
         active = this;
@@ -95,9 +97,38 @@ public class ChallengeRoom : MonoBehaviour
         gates.Clear();
         Transform tileRoot = GetComponentInParent<DunGen.Tile>() != null ? GetComponentInParent<DunGen.Tile>().transform : transform.root;
         gates.AddRange(tileRoot.GetComponentsInChildren<ChallengeGate>(true));
-        foreach (ChallengeGate gate in gates) { gate.Close(); }
+        foreach (ChallengeGate gate in gates) { CoopWorld.Shut(gate, this); }
 
+        if (Coop.IsClient) { return; }
+        CoopWorld.ChallengeStarted(this);
         StartCoroutine(RunWaves());
+    }
+
+    // ---------- Co-op: the host's PC tells how the fight goes ----------
+
+    private bool startedThere;
+    private int aliveThere, aliveTold = -1;
+
+    public void StartedByHost() { startedThere = true; Begin(); }
+
+    public void NewsFromHost(string text, int wave, int left)
+    {
+        currentWave = wave;
+        aliveThere = left;
+        if (text != "") { ChallengeHud.Show(this, text); } else { ChallengeHud.Refresh(this); }
+    }
+
+    public void DoneByHost(float seconds)
+    {
+        if (state != State.Running) { return; }
+        startTime = Time.time - seconds;
+        Complete();
+    }
+
+    private void Tell(string text)
+    {
+        ChallengeHud.Show(this, text);
+        CoopWorld.ChallengeTold(this, text);
     }
 
     private IEnumerator RunWaves()
@@ -108,9 +139,9 @@ public class ChallengeRoom : MonoBehaviour
         for (currentWave = 1; currentWave <= challenge.waves.Count; currentWave++)
         {
             ChallengeDefinition.Wave wave = challenge.waves[currentWave - 1];
-            ChallengeHud.Show(this, $"Wave {currentWave} / {challenge.waves.Count}");
+            Tell($"Wave {currentWave} / {challenge.waves.Count}");
 
-            for (int i = 0; i < wave.enemyCount; i++)
+            for (int i = 0, count = Coop.EnemyCount(wave.enemyCount); i < count; i++)
             {
                 bool elite = challenge.allElites || i < wave.guaranteedElites || Random.value < wave.eliteChance;
                 SpawnEnemy(floorIndex, elite);
@@ -122,8 +153,9 @@ public class ChallengeRoom : MonoBehaviour
             {
                 alive.RemoveAll(e => e == null || !e.gameObject.activeInHierarchy || e.CharacterHealthComponent.CurrentHP <= 0f);
                 ChallengeHud.Refresh(this);
+                if (alive.Count != aliveTold) { aliveTold = alive.Count; CoopWorld.ChallengeTold(this, ""); }
                 if (alive.Count == 0) { break; }
-                if (PlayerController.instance == null || PlayerController.instance.CharacterHealthComponent.CurrentHP <= 0f)
+                if (!Coop.Online && (PlayerController.instance == null || PlayerController.instance.CharacterHealthComponent.CurrentHP <= 0f))
                 {
                     ChallengeHud.Hide();
                     yield break; // player died: the run is over anyway
@@ -133,7 +165,7 @@ public class ChallengeRoom : MonoBehaviour
 
             if (currentWave < challenge.waves.Count)
             {
-                ChallengeHud.Show(this, "Wave cleared!");
+                Tell("Wave cleared!");
                 yield return new WaitForSeconds(challenge.delayBetweenWaves);
             }
         }
@@ -141,12 +173,34 @@ public class ChallengeRoom : MonoBehaviour
         Complete();
     }
 
+    // Never right next to the player: a random point among those at least MinSpawnDistance away,
+    // or (if none are) among the farthest third
+    private const float MinSpawnDistance = 6f;
+
+    private Transform PickSpawnPoint()
+    {
+        PlayerController player = PlayerController.instance;
+        var valid = spawnPoints.Where(p => p != null).ToList();
+        if (player == null || valid.Count <= 1) { return valid.Count > 0 ? valid[Random.Range(0, valid.Count)] : spawnPoints[0]; }
+
+        Vector3 pp = player.transform.position;
+        float To(Transform t, Vector3 who) { Vector3 d = t.position - who; d.y = 0f; return d.magnitude; }
+        float Dist(Transform t) => !Coop.Online || Players.Living.Count == 0 ? To(t, pp) : Players.Living.Min(who => To(t, who.position)); // far from everybody
+
+        var far = valid.Where(p => Dist(p) >= MinSpawnDistance).ToList();
+        if (far.Count == 0)
+        {
+            far = valid.OrderByDescending(Dist).Take(Mathf.Max(1, valid.Count / 3)).ToList();
+        }
+        return far[Random.Range(0, far.Count)];
+    }
+
     private void SpawnEnemy(int floorIndex, bool elite)
     {
         GameObject prefab = PickEnemy(floorIndex + 1);
         if (prefab == null || spawnPoints.Count == 0) { return; }
 
-        Transform point = spawnPoints[Random.Range(0, spawnPoints.Count)];
+        Transform point = PickSpawnPoint();
         Vector3 pos = point.position + new Vector3(Random.Range(-0.3f, 0.3f), 0f, Random.Range(-0.3f, 0.3f));
 
         if (ObjectPoolingManager.instance != null) { ObjectPoolingManager.instance.SpawnObject("Spark", pos + Vector3.up * 0.8f); }
@@ -161,6 +215,7 @@ public class ChallengeRoom : MonoBehaviour
         EnemyEntity enemy = go.GetComponentInChildren<EnemyEntity>();
         if (enemy != null)
         {
+            enemy.KeepsTrail = true;
             enemy.PlayerDetected(); // straight for the player
             alive.Add(enemy);
         }
@@ -226,6 +281,7 @@ public class ChallengeRoom : MonoBehaviour
         foreach (ChallengeGate gate in gates) { if (gate != null) gate.Open(); }
 
         float time = Time.time - startTime;
+        CoopWorld.ChallengeFinished(this, time);
         bool beatTime = challenge.timeLimit > 0f && time <= challenge.timeLimit;
         ChallengeHud.Show(this, beatTime ? $"Challenge complete! ({time:0}s - time bonus!)" : "Challenge complete!");
         ChallengeHud.HideAfter(3f);
@@ -236,7 +292,7 @@ public class ChallengeRoom : MonoBehaviour
         if (chest != null) { Instantiate(chest, at.position, at.rotation); }
 
         int coins = challenge.bonusCoins + (beatTime ? challenge.timeBonusCoins : 0);
-        if (coins > 0) { CoinPickup.Drop(at.position + Vector3.up * 1f, coins, 8); }
+        if (coins > 0 && !Coop.IsClient) { CoinPickup.Drop(at.position + Vector3.up * 1f, coins, 8); }
 
         if (altar != null) { altar.OnCleared(); }
         if (PlayerController.instance != null && PlayerController.instance.cameraBob != null) { PlayerController.instance.cameraBob.TriggerShake(0.3f, 0.1f); }

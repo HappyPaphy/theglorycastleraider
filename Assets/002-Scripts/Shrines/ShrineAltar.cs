@@ -175,7 +175,7 @@ public class ShrineAltar : MonoBehaviour
         {
             float multiplier = RollGamble();
             int payout = Mathf.RoundToInt(definition.coinCost * multiplier);
-            if (payout > 0) { CoinPickup.Drop(transform.position + Vector3.up * 1.3f - transform.forward * 0.4f, payout, 8); }
+            if (payout > 0) { using (CoopWorld.OnlyMine) { CoinPickup.Drop(transform.position + Vector3.up * 1.3f - transform.forward * 0.4f, payout, 8); } }
             result = payout > 0 ? $"x{multiplier:0.#}!" : "Nothing...";
         }
 

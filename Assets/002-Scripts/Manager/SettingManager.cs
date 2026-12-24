@@ -100,7 +100,7 @@ public class SettingManager : MonoBehaviour
         rebindSetting.SetActive(false);
 
         fullScreenTog.isOn = Screen.fullScreen;
-        QualitySettings.SetQualityLevel(selectedQuality);
+        selectedQuality = QualitySettings.GetQualityLevel(); // keep the saved quality (GameSettings)
 
         if (QualitySettings.vSyncCount == 0)
         {

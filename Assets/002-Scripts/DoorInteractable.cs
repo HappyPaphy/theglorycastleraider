@@ -81,6 +81,7 @@ public class DoorInteractable : MonoBehaviour
     private Tween swingTween;
 
     public bool IsOpen => isOpen;
+    public bool IsMoving => isMoving;
     public bool IsLocked => isLocked;
     public TreasureKeyType RequiredKey => requiredKey;
 
@@ -173,6 +174,7 @@ public class DoorInteractable : MonoBehaviour
         isLocked = false;
         UpdateLockLabel(false);
         DropLockVisuals();
+        CoopWorld.DoorMoved(this, Move.Unlock, openerPosition);
         if (RumbleManager.instance != null) { RumbleManager.instance.RumblePulse(0.4f, 0.8f, 0.15f); }
 
         // Let the padlock fall first, then swing open
@@ -300,6 +302,7 @@ public class DoorInteractable : MonoBehaviour
     public void Open(Vector3 openerPosition)
     {
         if (isOpen || isMoving) { return; }
+        CoopWorld.DoorMoved(this, Move.Open, openerPosition);
 
         float target = ChooseSwingAngle(openerPosition);
         isOpen = true;
@@ -321,11 +324,33 @@ public class DoorInteractable : MonoBehaviour
             return false;
         }
 
+        CoopWorld.DoorMoved(this, Move.Close, transform.position);
+        Shut();
+        return true;
+    }
+
+    private void Shut()
+    {
         isOpen = false;
         // Bounce back a little off the frame, on the side it came from
         float rebound = Mathf.Sign(currentAngle) * closeReboundAngle;
         SwingTo(0f, closeDuration, closeEase, rebound, () => SetDunGenOpen(false));
-        return true;
+    }
+
+    // ---------- Co-op: another player used it ----------
+
+    public enum Move : byte { Close, Open, Unlock }
+
+    public void MoveFromOther(Move move, Vector3 opener)
+    {
+        if (move == Move.Close) { if (isOpen) { Shut(); } return; }
+        if (isLocked)
+        {
+            isLocked = false;
+            UpdateLockLabel(false);
+            DropLockVisuals();
+        }
+        if (move == Move.Open) { Open(opener); }
     }
 
     // Slam into targetAngle, then bounce out to reboundAngle and settle back
@@ -406,7 +431,7 @@ public class DoorInteractable : MonoBehaviour
         Vector3 center = closedWorldPos + closedWorldRot * new Vector3(0f, 0.9f, -0.09f);
         Vector3 halfExtents = new Vector3(0.5f, 0.85f, 0.3f);
 
-        foreach (Collider c in Physics.OverlapBox(center, halfExtents, closedWorldRot, blockingLayers, QueryTriggerInteraction.Ignore))
+        foreach (Collider c in Physics.OverlapBox(center, halfExtents, closedWorldRot, blockingLayers | Coop.AvatarMask, QueryTriggerInteraction.Ignore))
         {
             if (c != doorCollider && !c.transform.IsChildOf(transform)) { return true; }
         }

@@ -1469,6 +1469,7 @@ GameObject:
   - component: {fileID: 5950881833268777701}
   - component: {fileID: 4126306680545982635}
   - component: {fileID: 2634925618910282798}
+  - component: {fileID: 7213940561827364501}
   m_Layer: 5
   m_Name: LeftHand
   m_TagString: Untagged
@@ -1555,6 +1556,19 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &7213940561827364501
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 366279800548807427}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 58b92d01074b480ab78be89c3aeb122b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HandSpriteImage
+  cell: {x: 722, y: 543}
 --- !u!1 &402026216637095130
 GameObject:
   m_ObjectHideFlags: 0
@@ -2956,6 +2970,7 @@ GameObject:
   - component: {fileID: 7361045254538699811}
   - component: {fileID: 7968592087637888249}
   - component: {fileID: 2063951872160331073}
+  - component: {fileID: 7213940561827364502}
   m_Layer: 5
   m_Name: RightHand
   m_TagString: Untagged
@@ -3042,6 +3057,19 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &7213940561827364502
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 746711824602869959}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 58b92d01074b480ab78be89c3aeb122b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HandSpriteImage
+  cell: {x: 722, y: 543}
 --- !u!1 &815201415888240900
 GameObject:
   m_ObjectHideFlags: 0
@@ -5003,6 +5031,104 @@ MonoBehaviour:
   spr: {fileID: 0}
   isAlwaysUpdate: 1
   isNativeSizeOn: 1
+--- !u!1 &1415210754346341065
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1178320703694064480}
+  - component: {fileID: 5960479530321987080}
+  - component: {fileID: 5056605432205184823}
+  - component: {fileID: 1637264411242089367}
+  m_Layer: 5
+  m_Name: Climb Hands
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1178320703694064480
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1415210754346341065}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.7, y: 0.7, z: 0.7}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4746511602092286837}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 1500, y: 1500}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &5960479530321987080
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1415210754346341065}
+  m_CullTransparentMesh: 1
+--- !u!114 &5056605432205184823
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1415210754346341065}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: -236427178, guid: cdd7a9ebdff32a34b9b91624cdc3c125, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 1
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!95 &1637264411242089367
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1415210754346341065}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: f03d556b56da6a547a0a24bce57b212a, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &1418691869449270110
 GameObject:
   m_ObjectHideFlags: 0
@@ -7909,6 +8035,7 @@ RectTransform:
   - {fileID: 6860284331450203096}
   - {fileID: 7519793466682081355}
   - {fileID: 1309912929061136631}
+  - {fileID: 1178320703694064480}
   m_Father: {fileID: 4805887599788727521}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -7936,6 +8063,11 @@ MonoBehaviour:
   bobAmplitudeX: 200
   bobAmplitudeY: 50
   sprintMultiplier: 1.5
+  wallRunBobScale: 1.6
+  wallRunLean: {x: 160, y: -70}
+  wallRunRollFollow: 0.8
+  wallRunHitImpulse: {x: 420, y: -500}
+  wallJumpImpulse: {x: 380, y: -650}
 --- !u!1 &2569122557215499042
 GameObject:
   m_ObjectHideFlags: 0
@@ -23930,6 +24062,7 @@ GameObject:
   - component: {fileID: 2432267802376687355}
   - component: {fileID: 607077213604819624}
   - component: {fileID: 5546891919838159933}
+  - component: {fileID: 7213940561827364503}
   m_Layer: 5
   m_Name: Foot
   m_TagString: Untagged
@@ -24004,7 +24137,7 @@ Animator:
   m_GameObject: {fileID: 8594614194966747997}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 9100000, guid: 59bbba9290102544ea96b75d96074b4b, type: 2}
+  m_Controller: {fileID: 9100000, guid: 881cad9f173da20418a05fbd3255af8e, type: 2}
   m_CullingMode: 0
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
@@ -24016,6 +24149,19 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &7213940561827364503
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8594614194966747997}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 58b92d01074b480ab78be89c3aeb122b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HandSpriteImage
+  cell: {x: 722, y: 543}
 --- !u!1 &8644178724455630575
 GameObject:
   m_ObjectHideFlags: 0
@@ -24142,8 +24288,12 @@ MonoBehaviour:
   playerController: {fileID: 6252371824048329371}
   isBlockingRight: 0
   isBlockingLeft: 0
+  oneHandSwordBlockMultiplier: 1.5
+  dualSwordBlockMultiplier: 1.25
+  twoHandedBlockMultiplier: 1
   currentParryRight: 0
   currentParryLeft: 0
+  parryPoseDuration: 0.25
   equippedItems:
   - {fileID: 0}
   - {fileID: 0}
@@ -24205,7 +24355,26 @@ MonoBehaviour:
   text_Ultimate: {fileID: 7327607791991367808}
   curMaxHPLevelIndex: 0
   curMaxStaminaLevelIndex: 0
+  ladderClimbSpeed: 2.5
+  ladderJumpOffPush: 4
+  ladderJumpOffUp: 3
+  ledgeShimmySpeed: 1.4
+  ledgeHangDepth: 1.7
+  ledgeStandOff: 0.45
+  ladderClimbOffTime: 0.3
+  ledgeClimbUpTime: 0.7
+  ledgeGrabFacing: 0.2
+  ledgeGrabTime: 0.15
+  climbHandsAnimator: {fileID: 1637264411242089367}
+  climbHandsImage: {fileID: 5056605432205184823}
+  ledgeHandsSprite: {fileID: 21300000, guid: ff1f77abb75bd93459e2e281c3efc0ba, type: 3}
+  ledgeHandsHeight: 1.2
+  ledgeHandsGripFromTop: 0.33
+  ledgeHandsGripOver: 0.04
+  ledgeHandsWallGap: 0.08
+  ledgeHandsSideOffset: 0
   coinWallet: {fileID: 0}
+  guardAngle: 70
   cameraFollow: {fileID: 101046493952211580}
   deadCamPrefab: {fileID: 8079045276364909508, guid: 88818b34b1fe72e4ba62cd0176976bf5, type: 3}
   postProcressEffect: {fileID: 0}
@@ -24240,10 +24409,27 @@ MonoBehaviour:
   joltOnsetSpeed: 30
   isAttacking: 0
   isExecuting: 0
+  isHeld: 0
   verticalRotation: 0
   isGrounded: 0
   isSliding: 0
   isKicking: 0
+  wallRunMaxTime: 0.5
+  wallRunSpeed: 7
+  wallRunEntryLift: 0
+  wallRunGravityScale: 0
+  wallJumpUpMultiplier: 0
+  wallJumpPush: 6
+  wallHopGravityScale: 0.25
+  wallHopTime: 0.5
+  wallJumpForward: 4
+  wallRunCameraTilt: 15
+  wallRunCooldown: 0.1
+  wallRunEntryJolt: {x: -7, y: 0, z: 6}
+  wallRunStepRate: 4
+  wallRunBobPitch: 2.2
+  wallRunBobRoll: 1.6
+  wallRunStepRumble: 0.35
 --- !u!143 &5889133256767623807
 CharacterController:
   m_ObjectHideFlags: 0
@@ -24372,6 +24558,7 @@ MonoBehaviour:
   isInInventoryMenu: 0
   pendingSlotType: 0
   pendingSlotIndex: 0
+  useNewScreen: 1
 --- !u!114 &9184057403761792690
 MonoBehaviour:
   m_ObjectHideFlags: 0

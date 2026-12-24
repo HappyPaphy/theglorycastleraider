@@ -30,9 +30,26 @@ public class CameraBob : MonoBehaviour
     private Vector3 attackOffset = Vector3.zero;
     private Vector3 currentBobOffset = Vector3.zero;
 
+    // The field of view the game was designed for (defaultFOV in the prefab); Settings > Field of View replaces it,
+    // and zoom punches keep their size relative to it
+    private float designFOV;
+
     private void Awake()
     {
-        allCameras[0].fieldOfView = defaultFOV;
+        designFOV = defaultFOV;
+        ApplyVideoSettings();
+    }
+
+    private void OnEnable() { VideoSettings.Changed += ApplyVideoSettings; }
+    private void OnDisable() { VideoSettings.Changed -= ApplyVideoSettings; }
+
+    // Settings > Field of View: every camera of the player (world, enemies / items, hands) uses the same view
+    private void ApplyVideoSettings()
+    {
+        if (designFOV <= 0f) { designFOV = defaultFOV; }
+        defaultFOV = VideoSettings.Fov + (designFOV - VideoSettings.DesignFov);
+        if (zoomCoroutine != null) { return; } // a zoom punch ends on the new value
+        foreach (Camera cam in allCameras) { if (cam != null) { cam.fieldOfView = defaultFOV; } }
     }
 
     void Update()
@@ -56,7 +73,7 @@ public class CameraBob : MonoBehaviour
             moveValue = InputSchemeManager.instance.playerControls.Player.Move.ReadValue<Vector2>();
 
             // Only count as sprinting if the player actually has stamina remaining
-            isSprinting = InputSchemeManager.instance.isSprintHeld && playerController.CharacterStaminaComponent.CurrentStamina > 0f;
+            isSprinting = InputSchemeManager.instance.isSprintHeld && playerController.CharacterStaminaComponent.CurrentStamina > 0f && !playerController.IsSneaking;
         }
 
         bool isMoving = moveValue.sqrMagnitude > 0.01f;
@@ -65,7 +82,8 @@ public class CameraBob : MonoBehaviour
         if (controller.isGrounded && isMoving && !playerController.isSliding)
         {
             float currentFreq = isSprinting ? sprintFrequency : walkFrequency;
-            float currentAmp = isSprinting ? sprintAmplitude : walkAmplitude;
+            float currentAmp = (isSprinting ? sprintAmplitude : walkAmplitude) * VideoSettings.HeadBob; // Settings > Head Bob
+            if (playerController.IsSneaking) { currentFreq *= 0.6f; currentAmp *= 0.6f; } // soft, slow steps
 
             float previousTimer = timer;
             timer += Time.deltaTime * currentFreq;
@@ -76,8 +94,11 @@ public class CameraBob : MonoBehaviour
             // 3. FOOTSTEP SYNC: Trigger footstep every time the timer crosses a multiple of PI (half a sine wave cycle)
             if (Mathf.FloorToInt(stepTimer / Mathf.PI) > Mathf.FloorToInt(previousStepTimer / Mathf.PI))
             {
-                if (SoundManager.instance != null)
+                if (SoundManager.instance != null && !playerController.IsSneaking) // sneaking is silent
                 {
+                    StealthSettings stealth = StealthSettings.Load();
+                    StealthNoise.Make(playerController.transform.position, isSprinting ? stealth.sprintNoise : stealth.walkNoise);
+
                     // Detect the ground type right before playing the sound
                     SurfaceType currentSurface = DetermineSurfaceType();
 
@@ -135,7 +156,7 @@ public class CameraBob : MonoBehaviour
     public void TriggerShake(float duration, float magnitude)
     {
         currentShakeDuration = duration;
-        currentShakeMagnitude = magnitude;
+        currentShakeMagnitude = magnitude * VideoSettings.Shake; // Settings > Camera Shake
     }
 
     public void TriggerZoomEffect(float punchFOV, float inDuration, float outDuration)
@@ -146,6 +167,7 @@ public class CameraBob : MonoBehaviour
             StopCoroutine(zoomCoroutine);
         }
 
+        punchFOV += defaultFOV - designFOV; // same punch on a wider / narrower view
         zoomCoroutine = StartCoroutine(ZoomPunchRoutine(punchFOV, inDuration, outDuration));
     }
 
@@ -192,7 +214,7 @@ public class CameraBob : MonoBehaviour
         {
             cam.fieldOfView = defaultFOV;
         }
-
+        zoomCoroutine = null;
     }
 
     private SurfaceType DetermineSurfaceType()

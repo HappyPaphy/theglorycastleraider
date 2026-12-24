@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 278a3d610787a0b40ae6d180faff716c, type: 3}
+  m_Name: LoopCorridorSettings
+  m_EditorClassIdentifier: Assembly-CSharp::LoopCorridorSettings
+  loopsEnabled: 0
+  inBuilds: 0
+  maxLoopsPerFloor: 3
+  minRoomsApart: 3
+  maxCorridorLength: 30
+  maxWidthDifference: 0.4
+  maxHeightDifference: 0.15
+  gridStep: 0.5
+  turnPenalty: 3
+  searchMargin: 6
+  maxSearchSteps: 20000
+  planningBudgetMs: 200
+  wallThickness: 0.3
+  defaultWidth: 4
+  defaultHeight: 4
+  openAirWallHeight: 4
+  metresPerTextureRepeat: 1
+  fallbackMaterial: {fileID: 2100000, guid: 68a2e99160076e74fb4d8cd6b8cd1375, type: 2}
+  layerName: Obstacle
+  torchPrefab: {fileID: 2372391361032668766, guid: 7aa8574e6339c5f469ddc2f1d327a797, type: 3}
+  torchSpacing: 4
+  torchHeight: 2
+  torchShadows: 0
+  hiddenEntrances: 1
+  crackedWallHealth: 40
+  breakSettingsFrom: {fileID: 6312334937239222548, guid: b7e0892d646e1724696ba25f8660d52f, type: 3}
+  crackMaterial: {fileID: 2100000, guid: 47118f1a6138d914b8d07a14896cdf9d, type: 2}
+  crackedWallShade: 0.75
+  rubblePieces: 7
+  breakSound: {fileID: 0}
+  escapeTunnels: 1
+  loseTrailDelay: 2.5
+  keepLargeEnemiesOut: 1
+  stashChance: 0.45
+  ambushChance: 0.2
+  stashPrefab: {fileID: 8824010348762720890, guid: 901c3557b4a42b844af4a80b54258665, type: 3}
+  stashEmeralds: {x: 1, y: 3}
+  stashCoins: {x: 10, y: 25}
+  stashItemChance: 0.35
+  stashItemBoxes:
+  - {fileID: 5082541145979432084, guid: bb2b17bacffdfd8468fa6807e2e7c957, type: 3}
+  - {fileID: 5082541145979432084, guid: c9739c8d7c2e72d4587af9bdbb932083, type: 3}
+  stashKeyChance: 0.15
+  stashKey: {fileID: 11400000, guid: aee54250097bf99449d88d53b6068c1f, type: 2}
+  ambushEnemies:
+  - {fileID: 1742776970562387968, guid: 0a2f55e16d16426478806f57ca857b9d, type: 3}
+  logLoops: 1

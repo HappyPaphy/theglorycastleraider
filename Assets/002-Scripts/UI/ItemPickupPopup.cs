@@ -76,6 +76,22 @@ public class ItemPickupPopup : MonoBehaviour
         instance.Add(title, subtitle, icon, key ?? title);
     }
 
+    /// <summary>
+    /// Builds the popup canvas and one invisible line ahead of time (prefab, canvas, font glyphs), so the first
+    /// real pickup doesn't stall (FirstUseWarmup).
+    /// </summary>
+    public static void Prewarm(Sprite icon = null)
+    {
+        ItemPickupPopupEntry p = Prefab;
+        if (p == null) { return; }
+        if (instance == null) { instance = new GameObject("ItemPickupPopup").AddComponent<ItemPickupPopup>(); }
+        ItemPickupPopupEntry view = Instantiate(p, instance.stack, false);
+        if (view.group != null) { view.group.alpha = 0f; }
+        view.Fill("ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz", "0123456789 x+-'()", icon);
+        Canvas.ForceUpdateCanvases();
+        Destroy(view.gameObject);
+    }
+
     private static string CategoryLabel(Item item)
     {
         if (item is Weapon) { return "Weapon"; }

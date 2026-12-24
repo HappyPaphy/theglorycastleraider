@@ -33,11 +33,24 @@ public class DropItemOnDead : MonoBehaviour
     [SerializeField] private List<EnergyOrbDrop> energyOrbDrops = new List<EnergyOrbDrop>();
     [SerializeField] private Vector3 energyOrbSpawnOffset = new Vector3(0f, 0.75f, 0f);
 
+    [Header("Treasure Drops")]
+    [Tooltip("Scales the 'Boxes' drop chances in Resources/Treasure/TreasureSettings for this breakable. " +
+             "1 = as set there, 2 = twice as likely, 0 = never drops treasure.")]
+    [SerializeField] [Min(0f)] private float treasureChanceMultiplier = 1f;
+    [SerializeField] private Vector3 treasureSpawnOffset = new Vector3(0f, 0.6f, 0f);
+    private bool treasureRolled;
+
     [Header("Drop Settings")]
     [Tooltip("Maximum number of items this enemy can drop at once")]
     [SerializeField] private int maxDropsAllowed = 1;
     [SerializeField] private bool isNeedAtLeastOneDrop = false;
     [SerializeField] private List<LootDrop> potentialDrops = new List<LootDrop>();
+
+    /// <summary>Every item prefab this can drop (used by FirstUseWarmup).</summary>
+    public IEnumerable<GameObject> LootPrefabs
+    {
+        get { foreach (LootDrop d in potentialDrops) { if (d != null && d.itemPrefab != null) { yield return d.itemPrefab; } } }
+    }
     private int currentDropCount = 0;
 
     private List<LootDrop> validDrops = new List<LootDrop>();
@@ -45,6 +58,7 @@ public class DropItemOnDead : MonoBehaviour
     public void DropItem()
     {
         DropEnergyOrb();
+        DropTreasure();
 
         if (InventoryManager.instance == null) return;
 
@@ -106,6 +120,17 @@ public class DropItemOnDead : MonoBehaviour
                 return;
             }
         }
+    }
+
+    /// <summary>Rolls the treasure table for breakables once (Regular / Gold / Rainbow, see TreasureSettings).</summary>
+    private void DropTreasure()
+    {
+        if (treasureRolled || treasureChanceMultiplier <= 0f || CoopWorld.WasBrokenByOther(this)) { return; } // co-op: whoever broke it drops the treasure for all
+        treasureRolled = true;
+
+        TreasureSettings settings = TreasureSettings.Load();
+        if (settings == null) { return; }
+        TreasurePickup.RollAndDrop(settings.boxes, transform.position + treasureSpawnOffset, treasureChanceMultiplier);
     }
 
     /// <summary>

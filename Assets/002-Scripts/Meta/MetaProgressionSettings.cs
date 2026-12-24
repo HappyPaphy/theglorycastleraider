@@ -20,11 +20,17 @@ public class MetaProgressionSettings : ScriptableObject
     public int bossDropMin = 8;
     public int bossDropMax = 12;
 
+    [Header("Secret caches (hidden alcoves, e.g. behind Wall Run)")]
+    public int secretCacheEmeraldsMin = 6;
+    public int secretCacheEmeraldsMax = 10;
+    public int secretCacheCoinsMin = 30;
+    public int secretCacheCoinsMax = 60;
+
     [Header("Other Emerald rewards (0 = none)")]
     public int perChallengeRoom = 10;
     public int victoryBonus = 50;
 
-    [Header("Starting items (Camp boosts)")]
+    [Header("Camp boost defaults (only used to create the first Camp Catalog - edit the Camp Unlock assets instead)")]
     [Tooltip("Given per level of Packed Satchel.")]
     public Item startingPotion;
     public int coinsPerPurseLevel = 50;

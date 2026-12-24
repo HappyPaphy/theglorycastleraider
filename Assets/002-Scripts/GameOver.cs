@@ -24,6 +24,16 @@ public class GameOver : MonoBehaviour
 
     void Update()
     {
+        if (CoopRun.HandlesGameOver) // co-op: over when nobody is left standing, or the host is gone
+        {
+            if (CoopRun.IsLost && !isTriggerOnce)
+            {
+                isTriggerOnce = true;
+                MetaRun.EndRun(false);
+                StartCoroutine(CoopEnd());
+            }
+            return;
+        }
         if(PlayerController.instance.CharacterHealthComponent.CurrentHP <= 0f && !isTriggerOnce)
         {
             isTriggerOnce = true;
@@ -41,6 +51,15 @@ public class GameOver : MonoBehaviour
 
         // Choose: try again now, or end the run (result panel, then the main menu)
         GameOverMenu.Show(Restart, EndRun);
+    }
+
+    private IEnumerator CoopEnd()
+    {
+        if (CoopRun.EndText != "") { CoopHud.Toast(CoopRun.EndText); }
+        yield return new WaitForSecondsRealtime(1f);
+        canvasGroup_GameOver.DOFade(1f, 0.5f).SetUpdate(true);
+        yield return new WaitForSecondsRealtime(2f);
+        EndRun(); // no restart: the party is back in the lobby after the summary
     }
 
     private void Restart()

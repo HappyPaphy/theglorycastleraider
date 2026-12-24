@@ -7,7 +7,6 @@ using UnityEngine;
 /// and every few seconds slams the ground: a ring expands from it and hits you if you're standing on the
 /// ground when it passes. Jump over it, or be out of its reach.
 /// </summary>
-[RequireComponent(typeof(EnemyBigKnight))]
 public class CastleLordPhases : MonoBehaviour
 {
     [Header("Phase 2")]
@@ -44,6 +43,7 @@ public class CastleLordPhases : MonoBehaviour
 
     private void Start()
     {
+        if (boss == null) { return; } // co-op: a puppet, it only plays the ring
         body = boss.BodySprite;
         if (body != null) { baseTint = body.color; }
         slamTimer = slamInterval * 0.5f; // first slam comes a little sooner
@@ -86,7 +86,8 @@ public class CastleLordPhases : MonoBehaviour
         slamming = true;
 
         // Wind-up: glow red
-        IncomingAttackIndicator.Warn(transform, slamWindup);
+        IncomingAttackIndicator.Show(transform, slamWindup); // it hits everybody
+        CoopEnemies.WarnEverybodyElse(boss, slamWindup);
         for (float t = 0f; t < slamWindup; t += Time.deltaTime)
         {
             if (boss.IsDead) { slamming = false; yield break; }
@@ -105,6 +106,21 @@ public class CastleLordPhases : MonoBehaviour
         if (RumbleManager.instance != null) { RumbleManager.instance.RumblePulse(1f, 3f, 0.3f); }
 
         // Expanding ring
+        CoopEnemies.SendShot(boss, CoopEnemies.Shots.SlamRing, origin, Vector3.forward);
+        yield return Ring(origin);
+        slamming = false;
+    }
+
+    /// <summary>Co-op: the ring of the host's Castle Lord. It hurts the player on this PC only.</summary>
+    public void PlayRing(Vector3 origin)
+    {
+        if (SoundManager.instance != null) { SoundManager.instance.DoorSound_Impact(origin); }
+        if (RumbleManager.instance != null) { RumbleManager.instance.RumblePulse(1f, 3f, 0.3f); }
+        StartCoroutine(Ring(origin));
+    }
+
+    private IEnumerator Ring(Vector3 origin)
+    {
         LineRenderer ring = MakeRing(origin);
         bool hitPlayer = false;
         for (float radius = 0.5f; radius <= ringMaxRadius; radius += ringSpeed * Time.deltaTime)
@@ -125,8 +141,6 @@ public class CastleLordPhases : MonoBehaviour
             yield return null;
         }
         Destroy(ring.gameObject);
-
-        slamming = false;
     }
 
     private LineRenderer MakeRing(Vector3 origin)

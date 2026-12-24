@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Three new enemies</title>
+<style>
+@font-face{font-family:Quest;src:url(data:font/ttf;base64,@@KQ@@)}
+@font-face{font-family:Ekk;src:url(data:font/ttf;base64,@@EK@@)}
+@font-face{font-family:Ekk;font-weight:700;src:url(data:font/ttf;base64,@@EB@@)}
+*{box-sizing:border-box}
+:root{--night:#1b1622;--panel:#2a2233;--line:#4b3d57;--text:#f1e6d2;--soft:#bdaebb;--gold:#ecca6e;--go:#7fbf6a;--bad:#e0633d;--wait:#8c7c98}
+body{margin:0;background:var(--night);color:var(--text);font:18px/1.5 Ekk,system-ui,sans-serif}
+main{max-width:872px;margin:0 auto;padding:32px 24px 64px}
+h1,h2{font-family:Quest,serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:46px;color:var(--gold)}
+header p{margin:8px 0 0;color:var(--soft);max-width:60ch}
+section{margin-top:56px}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px;margin-bottom:12px}
+h2{font-size:38px}
+.head span{color:var(--soft)}
+.stage{position:relative;border:3px solid #000;background:#000;overflow:hidden}
+.stage canvas{display:block;width:100%;image-rendering:pixelated}
+.bar{position:relative;height:14px;background:var(--panel);display:flex;border:3px solid #000;border-top:0}
+.bar i{display:block;height:100%}
+.bar i.go{background:var(--go)}.bar i.bad{background:var(--bad)}.bar i.wait{background:var(--wait)}
+.bar b{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 0 2px #000}
+.say{min-height:27px;margin:8px 0 12px;font-weight:700}
+.say.go{color:var(--go)}.say.bad{color:#ff9068}.say.wait{color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+.row>span{color:var(--soft);min-width:64px}
+button{font:inherit;line-height:1.2;color:var(--text);background:var(--panel);border:2px solid var(--line);padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--gold)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#241c10;font-weight:700}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px 32px;margin-top:20px}
+.facts h3{margin:0;font-size:18px;color:var(--gold)}
+.facts p{margin:2px 0 0;max-width:48ch}
+@media(max-width:620px){main{padding:20px 14px 48px}h1{font-size:34px}h2{font-size:30px}.facts{grid-template-columns:1fr}}
+</style></head><body><main>
+<header><h1>Three new enemies</h1><p>Pick an action to watch it. The coloured bar shows the right moment: green is your chance, orange is too late.</p></header>
+<div id="list"></div>
+</main><script>
+const DATA=@@DATA@@;
+const W=412,H=372,TOP=14,VIEW=300,FLOOR=298-TOP;
+function rnd(s){return()=>(s=(s*16807)%2147483647)/2147483647}
+function scene(kind){ // a small pixel backdrop in the colours of his area
+  const c=document.createElement("canvas");c.width=W;c.height=VIEW;const g=c.getContext("2d"),r=rnd(kind.length*977+7),h=236;
+  const P={prison:["#39404a","#2c323b","#444c57","#33302f","#292626"],castle:["#51463f","#3d342f","#5d5148","#3a2d2b","#2e2322"],yard:["#1f4a2c","#17391f","#2b6238","#4a2f2b","#3a2422"]}[kind];
+  g.fillStyle=P[1];g.fillRect(0,0,W,VIEW);
+  if(kind==="yard"){g.fillStyle="#4c2b63";g.fillRect(0,0,W,64);g.fillStyle="#7a3570";g.fillRect(0,40,W,24);g.fillStyle="#d9c9e8";for(let i=0;i<26;i++)g.fillRect(r()*W|0,r()*50|0,1,1);
+    for(let i=0;i<5200;i++){g.fillStyle=P[r()*3|0];g.fillRect(r()*W|0,62+(r()*(h-62))|0,3,2)}}
+  else for(let y=0,k=0;y<h;y+=16,k++)for(let x=-(k%2)*16;x<W;x+=32){g.fillStyle=r()<.2?P[2]:P[0];g.fillRect(x+1,y+1,30,14)}
+  if(kind==="prison"){g.fillStyle="#14171b";g.fillRect(300,40,64,92);g.fillStyle="#6b737d";for(let x=306;x<364;x+=12)g.fillRect(x,40,3,92)}
+  if(kind==="castle"){for(const x of[44,316]){g.fillStyle="#7a2326";g.fillRect(x,0,52,140);g.fillStyle="#5c191c";g.fillRect(x,0,5,140);g.fillRect(x+47,0,5,140);g.fillStyle="#ecca6e";g.fillRect(x+5,128,42,3);g.fillRect(x+22,52,8,30);g.fillRect(x+15,60,22,7)}}
+  for(let y=h,k=0,s=9;y<VIEW;y+=s,s+=3,k++)for(let x=-(k%2)*24;x<W;x+=48){g.fillStyle=r()<.25?P[4]:P[3];g.fillRect(x+1,y+1,46,s-1)}
+  g.fillStyle="rgba(0,0,0,.35)";g.fillRect(0,h,W,3);
+  return c}
+const all=[];
+for(const [key,e] of Object.entries(DATA)){
+  const el=document.createElement("section");
+  el.innerHTML=`<div class="head"><h2>${e.name}</h2><span>${e.area} only, ${e.share}. ${e.hp} health.</span></div>
+  <div class="stage"><canvas width="${W}" height="${VIEW}" role="img" aria-label="${e.name}, animated"></canvas></div><div class="bar"></div><p class="say"></p>
+  <div class="row acts"><span>Action</span></div><div class="row hp"><span>Health</span></div><div class="row sp"><span>Speed</span></div>
+  <div class="facts"><div><h3>What he does</h3><p>${e.does}</p></div><div><h3>How to beat him</h3><p>${e.beat}</p></div></div>`;
+  document.getElementById("list").append(el);
+  const s={e,el,hp:"100",speed:1,t:0,seen:true,cache:{},bg:scene(e.scene),g:el.querySelector("canvas").getContext("2d")};
+  const group=(sel,items,on,pick)=>{const box=el.querySelector(sel);items.forEach(([v,label])=>{const b=document.createElement("button");b.textContent=label;b.setAttribute("aria-pressed",v===on);b.onclick=()=>{box.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));pick(v)};box.append(b)})};
+  s.img=()=>{const k=s.hp+s.a.id;if(!s.cache[k]){const i=new Image;i.src="data:image/png;base64,"+e.img[s.hp][s.a.id];s.cache[k]=i}return s.cache[k]};
+  s.pick=id=>{s.a=e.acts.find(a=>a.id===id);s.t=0;s.said=null;const len=s.a.n/30;
+    el.querySelector(".bar").innerHTML=s.a.marks.map(m=>`<i class="${m[2]}" style="width:${(m[1]-m[0])/len*100}%"></i>`).join("")+"<b></b>";s.dot=el.querySelector(".bar b")};
+  group(".acts",e.acts.map(a=>[a.id,a.label]),e.start,s.pick);
+  group(".hp",[["100","Unhurt"],["67","Below 67%"],["34","Below 34%"]],"100",v=>s.hp=v);
+  group(".sp",[[1,"Normal"],[.25,"Slow"],[0,"Stop"]],s.speed,v=>s.speed=v);
+  s.pick(e.start);
+  new IntersectionObserver(x=>s.seen=x[0].isIntersecting).observe(el);
+  all.push(s)}
+let last=performance.now();
+function frame(now){const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now;
+  for(const s of all){if(!s.seen)continue;const a=s.a,n=a.n;s.t+=dt*s.speed;let f;
+    if(a.loop)f=Math.floor(s.t*30)%n;
+    else{const from=a.rep?a.rep[0]:0,extra=a.rep?(n-from)*(a.rep[1]-1):0,total=n+extra;f=Math.floor(s.t*30);if(f>=total+24){s.t=0;f=0}else if(f>=total)f=n-1;else if(f>=n)f=from+(f-n)%(n-from)}
+    const i=s.img(),g=s.g;g.drawImage(s.bg,0,0);
+    if(i.complete&&i.naturalWidth){const c=i.naturalWidth/W;g.fillStyle="rgba(0,0,0,.35)";g.beginPath();g.ellipse(206,FLOOR,56,7,0,0,7);g.fill();g.drawImage(i,f%c*W,Math.floor(f/c)*H+TOP,W,VIEW,0,0,W,VIEW)}
+    s.dot.style.left=f/(n-1)*100+"%";
+    const m=a.marks.find(m=>f/30<m[1]-.001)||a.marks[a.marks.length-1],say=m?m[3]:"";
+    if(say!==s.said){s.said=say;const p=s.el.querySelector(".say");p.textContent=say;p.className="say "+(m?m[2]:"")}}
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script></body></html>

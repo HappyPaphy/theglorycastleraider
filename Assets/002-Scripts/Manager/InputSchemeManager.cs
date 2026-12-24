@@ -71,6 +71,7 @@ public class InputSchemeManager : MonoBehaviour
     }
     public InputAction input_Reload;
     public InputAction input_Dash;
+    public InputAction input_Sneak;
     public InputAction input_Minimap;
     public InputAction input_Pause;
     public InputAction input_ToggleTwoHanded_Left;
@@ -101,6 +102,7 @@ public class InputSchemeManager : MonoBehaviour
     [HideInInspector] public bool IsDoorInteractPressed = false;
     [HideInInspector] public bool isDashHeld = false;
     [HideInInspector] public bool isDashPressed = false;
+    public bool isSneakHeld => currentPlayerInputState == PlayerInputState.Active && input_Sneak != null && input_Sneak.IsPressed();
     [HideInInspector] public bool IsMinimapHeld = false;
     [HideInInspector] public bool IsMinimapPressed = false;
     [HideInInspector] public bool IsPauseHeld = false;
@@ -236,6 +238,9 @@ public class InputSchemeManager : MonoBehaviour
         input_Dash.performed += OnDashPerformed;
         input_Dash.canceled += OnDashCanceled;
 
+        input_Sneak = playerControls.Player.Sneak;
+        input_Sneak.Enable();
+
         input_Minimap = playerControls.Player.Minimap;
         input_Minimap.Enable();
         input_Minimap.performed += OnMinimapPerformed;
@@ -308,6 +313,7 @@ public class InputSchemeManager : MonoBehaviour
         input_InteractDoor.Disable();
         input_Reload.Disable();
         input_Dash.Disable();
+        input_Sneak.Disable();
         input_Minimap.Disable();
         input_Pause.Disable();
         input_ToggleTwoHanded_Left.Disable();
@@ -328,10 +334,8 @@ public class InputSchemeManager : MonoBehaviour
     {
         if (playerControls == null) return;
 
-        // Pull the key directly from your active RebindSaveLoad instance, or default back to a safe fallback string
-        string key = RebindSaveLoad.instance != null ? RebindSaveLoad.instance.playerPreferenceKey : "YOUR_DEFAULT_PREF_KEY";
-
-        string rebinds = PlayerPrefs.GetString(key);
+        // Saved by the Settings screen's Key Bindings tab (KeyBindings)
+        string rebinds = PlayerPrefs.GetString(KeyBindings.PrefKey, "");
         if (!string.IsNullOrEmpty(rebinds))
         {
             // If bindings are modified mid-game, input maps must cycle off and on to apply changes cleanly

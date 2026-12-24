@@ -216,6 +216,26 @@ public class ShopKeeper : MonoBehaviour
     }
 
     // =========================================================
+    // SELLING TREASURE
+    // =========================================================
+
+    /// <summary>Sells every treasure of one tier the player carries. Returns the coins paid (0 = nothing sold).</summary>
+    public int SellTreasure(TreasureTier tier)
+    {
+        int coins = TreasureBag.SellTier(tier);
+        PlayClip(coins > 0 ? buySound : deniedSound);
+        return coins;
+    }
+
+    /// <summary>Sells all the treasure the player carries. Returns the coins paid (0 = nothing sold).</summary>
+    public int SellAllTreasure()
+    {
+        int coins = TreasureBag.SellAll();
+        PlayClip(coins > 0 ? buySound : deniedSound);
+        return coins;
+    }
+
+    // =========================================================
     // HELPERS
     // =========================================================
 

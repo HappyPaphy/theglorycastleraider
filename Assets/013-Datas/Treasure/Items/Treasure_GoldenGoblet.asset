@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 059c89acf8629754eb995063fd8a23f7, type: 3}
+  m_Name: Treasure_GoldenGoblet
+  m_EditorClassIdentifier: Assembly-CSharp::TreasureItem
+  displayName: Golden Goblet
+  description: The king's wine cup, with two empty settings for gems.
+  tier: 1
+  icon: {fileID: 21300000, guid: d6dc5ff15b264154db1f275ba187e32c, type: 3}
+  sellValue: 75
+  weight: 0.8
+  gem: 0
+  sockets:
+  - {x: 0.375, y: 0.640625}
+  - {x: 0.625, y: 0.640625}

@@ -22,6 +22,7 @@ public class EnemySpawner : MonoBehaviour
 
     void Start()
     {
+        if (Coop.IsClient) { return; } // co-op: they come from the host's PC
         SpawnEnemy();
     }
 
@@ -48,7 +49,18 @@ public class EnemySpawner : MonoBehaviour
 
         // 2. Roll for spawn chances
         RandomEnemy();
+
+        // Co-op: more players, more enemies
+        for (int extra = isSpawned ? Coop.EnemyCount(1) - 1 : 0; extra > 0; extra--)
+        {
+            Vector2 aside = Random.insideUnitCircle.normalized * 1.4f;
+            offset = UnityEngine.AI.NavMesh.SamplePosition(transform.position + new Vector3(aside.x, 0f, aside.y), out UnityEngine.AI.NavMeshHit hit, 1f, UnityEngine.AI.NavMesh.AllAreas) ? hit.position - transform.position : Vector3.zero;
+            isSpawned = false;
+            RandomEnemy();
+        }
     }
+
+    private Vector3 offset;
 
     private void RandomEnemy()
     {
@@ -57,7 +69,7 @@ public class EnemySpawner : MonoBehaviour
             float roll = Random.Range(0f, 100f);
             if (roll <= data.spawnChance)
             {
-                GameObject enemy = Instantiate(data.enemyPrefab, transform.position, transform.rotation);
+                GameObject enemy = Instantiate(data.enemyPrefab, transform.position + offset, transform.rotation);
 
                 // Floor 1 = index 0. Elites get more common deeper in the run.
                 int floorIndex = RoguelikeManager.instance != null ? Mathf.Max(0, RoguelikeManager.instance.dungeonIndex) : 0;

@@ -217,6 +217,10 @@ public class UIFeedback : MonoBehaviour, IPointerEnterHandler, IPointerExitHandl
 
         EventSystem.current.SetSelectedGameObject(gameObject);
         SelectedUI();
+
+        // Mouse mode: hovering is what selects, so screens that react to "selected" (details, descriptions,
+        // hold-to-confirm) follow the mouse too. (OnSelect skips this in mouse mode.)
+        onSelected?.Invoke();
     }
 
     public void OnPointerExit(PointerEventData eventData)
@@ -235,7 +239,11 @@ public class UIFeedback : MonoBehaviour, IPointerEnterHandler, IPointerExitHandl
         if (GameManager.instance.navigationMode != UINavigtionMode.Select) { return; }
         if (!isButtonInteractble) { return; }
 
-        EventSystem.current.SetSelectedGameObject(gameObject);
+        // Already being selected (that's why OnSelect runs): selecting again here only logs an error
+        if (!EventSystem.current.alreadySelecting && EventSystem.current.currentSelectedGameObject != gameObject)
+        {
+            EventSystem.current.SetSelectedGameObject(gameObject);
+        }
         SelectedUI();
 
         onSelected?.Invoke();

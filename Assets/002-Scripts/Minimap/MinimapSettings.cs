@@ -45,6 +45,17 @@ public class MinimapSettings : ScriptableObject
     public Color doorColor = new Color(0.85f, 0.75f, 0.55f, 1f);
     public Color playerColor = new Color(1f, 0.95f, 0.85f, 1f);
 
+    [Header("Secret tunnels")]
+    [Tooltip("Draw a secret loop tunnel while the player is inside it (it disappears again when they leave).")]
+    public bool showSecretTunnels = true;
+    public Color tunnelColor = new Color(0.86f, 0.55f, 0.28f, 0.95f);
+    [Tooltip("The two ends of the tunnel (the cracked walls into the rooms).")]
+    public Color tunnelEndColor = new Color(1f, 0.82f, 0.45f, 1f);
+    [Tooltip("While in a tunnel, the room you came from keeps its 'current room' colour. Off = it shows as explored.")]
+    public bool keepCurrentRoomInTunnel = false;
+    [Tooltip("Seconds to fade the tunnel in and out.")]
+    [Min(0f)] public float tunnelFade = 0.25f;
+
     [Header("Room icons")]
     public float iconSize = 22f;
     public Sprite shopIcon;

@@ -54,8 +54,34 @@ public class ChallengeGate : MonoBehaviour
         if (SoundManager.instance != null) { SoundManager.instance.DoorSound_Impact(transform.position + Vector3.up); }
     }
 
+    // ---------- Co-op: it falls behind whoever is inside; the others can still come in ----------
+
+    private Coroutine waiting;
+
+    /// <summary>Closes once the player on this PC is well inside this room. Enemies can't get out meanwhile.</summary>
+    public void CloseBehind(Bounds room)
+    {
+        if (isClosed || waiting != null) { return; }
+        room.Expand(new Vector3(-2.4f, 2f, -2.4f));
+        if (obstacle != null) { obstacle.enabled = true; }
+        waiting = StartCoroutine(WaitUntilInside(room));
+    }
+
+    private System.Collections.IEnumerator WaitUntilInside(Bounds room)
+    {
+        while (PlayerController.instance == null || !room.Contains(PlayerController.instance.transform.position)) { yield return null; }
+        waiting = null;
+        Close();
+    }
+
     public void Open()
     {
+        if (waiting != null)
+        {
+            StopCoroutine(waiting);
+            waiting = null;
+            if (!isClosed) { SetBlocking(false); }
+        }
         if (!isClosed) { return; }
         isClosed = false;
         SetBlocking(false);

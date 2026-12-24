@@ -130,7 +130,7 @@ public class TutorialManager : MonoBehaviour
         TutorialState previousState = currentState;
         currentState = TutorialState.ShowingPopup;
         isPanelActive = true;
-        Time.timeScale = 0f;
+        Coop.SetTimeScale(0f);
         NotifyInputActiveChange();
 
         // If several tutorials were queued, the last one with a hint wins.
@@ -155,7 +155,7 @@ public class TutorialManager : MonoBehaviour
 
         currentState = previousState == TutorialState.ShowingPopup ? TutorialState.Idle : previousState;
         isPanelActive = false;
-        Time.timeScale = 1f;
+        Coop.SetTimeScale(1f);
         NotifyInputActiveChange();
 
         isPopupRoutineRunning = false;
@@ -238,7 +238,7 @@ public class TutorialManager : MonoBehaviour
         isTriggerSceneChangeOnce = true;
 
         currentState = TutorialState.ChangeToRoguelike;
-        Time.timeScale = 0f;
+        Coop.SetTimeScale(0f);
 
         canvasGroup_BlackFadeUI.DOFade(1f, 0.4f).SetUpdate(true);
         yield return new WaitForSecondsRealtime(0.7f);
@@ -260,7 +260,7 @@ public class TutorialManager : MonoBehaviour
         isTriggerSceneChangeOnce = true;
 
         currentState = TutorialState.FallOfToDeath;
-        Time.timeScale = 0f;
+        Coop.SetTimeScale(0f);
 
         canvasGroup_BlackFadeUI.DOFade(1f, 0.4f).SetUpdate(true);
         yield return new WaitForSecondsRealtime(0.7f);

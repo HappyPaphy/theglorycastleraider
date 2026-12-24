@@ -74,6 +74,8 @@ public class EliteSettings : ScriptableObject
     public Color wardBrokenColor = new Color(0.5f, 0.5f, 0.5f, 1f);
     [Tooltip("Ring colour while the elite is about to explode (it flashes between this and white).")]
     public Color explosionWarningColor = new Color(1f, 0.5f, 0.1f, 1f);
+    [Tooltip("Particle effect when an elite explodes (Bombard). Sized to the blast radius.")]
+    public GameObject explosionEffect;
 
     public float ChanceForFloor(int floorIndex)
     {

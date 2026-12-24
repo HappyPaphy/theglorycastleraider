@@ -127,7 +127,8 @@ public class EnemyDog : EnemyEntity
         }
         else
         {
-            anim.speed = (1f) * SpeedMultiplier;
+            // hit animations always play at normal speed
+            anim.speed = currentState == EnemyDogState.DamageLeft || currentState == EnemyDogState.DamageRight ? 1f : (1f) * SpeedMultiplier;
             agent.speed = (runSpeed) * SpeedMultiplier;
         }
     }
@@ -160,7 +161,7 @@ public class EnemyDog : EnemyEntity
         switch (currentState)
         {
             case EnemyDogState.Idle:
-                SafeStopAgent(true);
+                if (!CalmWalking) { SafeStopAgent(true); }
                 if (isPlayerDetected)
                 {
                     if (EnemyDirector.instance != null && EnemyDirector.instance.RequestAttackPermission(this))
@@ -179,9 +180,9 @@ public class EnemyDog : EnemyEntity
                 SafeStopAgent(false);
                 isPreAttackOnce = false;
 
-                if (PlayerController.instance != null)
+                if (playerTransform != null)
                 {
-                    Transform target = PlayerController.instance.transform;
+                    Transform target = playerTransform;
                     SafeSetDesitinationAgent(target.position);
 
                     // Door/furniture in the way: bite it (no leap) until it breaks
@@ -270,7 +271,7 @@ public class EnemyDog : EnemyEntity
 
     private void CheckAttackVision()
     {
-        if (isDied || playerTransform == null || PlayerController.instance.CharacterHealthComponent.CurrentHP <= 0) return;
+        if (isDied || playerTransform == null || TargetIsDown) return;
 
         bool playerInReach = PhysicsQuery.Any(transform.position, preAttackRadius, playerLayer);
         if (playerInReach)
@@ -334,7 +335,7 @@ public class EnemyDog : EnemyEntity
                 Collider hitPlayer = PhysicsQuery.First(transform.position + (transform.forward * 0.5f), attackRadius, playerLayer);
                 if (hitPlayer != null)
                 {
-                    hitPlayer.GetComponent<PlayerController>().TakeSwordHit(this); // Takes generic physical hit
+                    Players.Strike(hitPlayer, this); // Takes generic physical hit
                     break; // Stop checking if hit connects
                 }
 
@@ -401,7 +402,7 @@ public class EnemyDog : EnemyEntity
 
         SafeStopAgent(true);
 
-        float force = manualKnockback >= 0 ? manualKnockback : (isLeftHand ? PlayerWeaponManager.instance.leftHandWeapon.damageKnockbackForce : PlayerWeaponManager.instance.rightHandWeapon.damageKnockbackForce);
+        float force = manualKnockback >= 0 ? manualKnockback : (CoopEnemies.WeaponKnockback(isLeftHand));
         ApplyKnockback(force);
         TakeDamage(damageValue);
 
@@ -451,7 +452,7 @@ public class EnemyDog : EnemyEntity
         isStunned = true;
         stateTimer = parryRecoveryTime;
         SafeStopAgent(true);
-        ApplyKnockback(isLeftHand ? PlayerWeaponManager.instance.leftHandWeapon.damageKnockbackForce : PlayerWeaponManager.instance.rightHandWeapon.damageKnockbackForce);
+        ApplyKnockback(CoopEnemies.WeaponKnockback(isLeftHand));
     }
 
     public override void GotStunned()
@@ -538,9 +539,26 @@ public class EnemyDog : EnemyEntity
 
     private int lastStateHash;
 
+    // After a jump / ladder climb: put the current state's animation back (see EnemyEntity.OnDropLinkFinished)
+    protected override void OnDropLinkFinished() => ReassertStateBool(lastStateHash, anim);
+
+    // Lost the player (loop tunnel): only while running about, not mid-leap or hurt
+    protected override bool OnLostTrail()
+    {
+        if (currentState != EnemyDogState.Idle && currentState != EnemyDogState.Chase && currentState != EnemyDogState.Flank) { return false; }
+        currentState = EnemyDogState.Idle;
+        stateTimer = 0f;
+        isObstacleBite = false;
+        return true;
+    }
+
+    protected override bool UsesStealth => true;
+    public override bool IsIdle => currentState == EnemyDogState.Idle;
+    private EnemyDogState Shown => currentState == EnemyDogState.Idle && CalmWalking ? EnemyDogState.Flank : currentState; // on patrol
+
     private void ChooseAnimation()
     {
-        if (StateToHash.TryGetValue(currentState, out int currentHash))
+        if (StateToHash.TryGetValue(Shown, out int currentHash))
         {
             if (currentHash == lastStateHash) return;
 

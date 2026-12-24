@@ -76,6 +76,7 @@ public class TreasureChest : MonoBehaviour
     {
         if (isOpened) { return; }
         isOpened = true;
+        CoopWorld.Opened(this);
         if (uiButtonPrompt != null) { uiButtonPrompt.SetActive(false); }
 
         Sequence seq = DOTween.Sequence().SetLink(gameObject);

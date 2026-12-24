@@ -22,6 +22,9 @@ public class SpellContinuous : MonoBehaviour
     [SerializeField] private GameObject vfx_Combustion;
 
     public float lifeTime = 1f; // Prevents the fireball from floating forever
+    /// <summary>Co-op: another player's spell. It burns here too, but it hits on their PC.</summary>
+    [HideInInspector] public bool onlyLook;
+
     private float nextTickTime;
     private float travelTimer;
     private List<Collider> targetsInFire = new List<Collider>();
@@ -40,8 +43,12 @@ public class SpellContinuous : MonoBehaviour
 
         if(vfx_Combustion != null)
         {
-            vfx_Combustion.transform.SetParent(PlayerController.instance.transform);
-            vfx_Combustion.transform.localPosition = Vector3.zero;
+            if (onlyLook) { vfx_Combustion.transform.SetParent(null); }
+            else
+            {
+                vfx_Combustion.transform.SetParent(PlayerController.instance.transform);
+                vfx_Combustion.transform.localPosition = Vector3.zero;
+            }
             Destroy(vfx_Combustion, 1f);
         }
 
@@ -87,6 +94,7 @@ public class SpellContinuous : MonoBehaviour
 
     private void ApplyDamageTick()
     {
+        if (onlyLook) { return; }
         // Clean the list in case an enemy died and its GameObject was destroyed
         targetsInFire.RemoveAll(item => item == null);
 

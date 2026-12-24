@@ -5630,7 +5630,7 @@ MonoBehaviour:
     m_Extent: {x: 3.0000002, y: 1.3281536, z: 3}
   Entrances: []
   Exits: []
-  OverrideConnectionChance: 0
+  OverrideConnectionChance: 1
   ConnectionChance: 0
   Tags:
     Tags: []
@@ -5694,6 +5694,8 @@ MonoBehaviour:
   structureRoot: {fileID: 4496240357368607368}
   tile: {fileID: 2889368470421274785}
   isThisTileStart: 0
+  viewDistance: 80
+  openSky: 0
 --- !u!1 &8246597143778820030
 GameObject:
   m_ObjectHideFlags: 0

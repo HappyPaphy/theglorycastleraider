@@ -127,6 +127,7 @@ public class SoundManager : MonoBehaviour
     public void PlayNewSound(AudioSource templateSource, Vector3 soundPosition, float maxDistance)
     {
         if (templateSource == null || templateSource.clip == null) return;
+        CoopFx.Sound(this, templateSource, soundPosition, maxDistance); // the other players hear it too
 
         AudioSource availableSource = GetAvailableAudioSource();
 
@@ -148,6 +149,7 @@ public class SoundManager : MonoBehaviour
 
     public void PlaySound(AudioSource templateSource, Vector3 soundPosition, float maxDistance, bool isPlay)
     {
+        CoopFx.LoopSound(this, templateSource, soundPosition, maxDistance, isPlay);
         if(isPlay)
         {
             templateSource.transform.position = soundPosition;
@@ -250,18 +252,21 @@ public class SoundManager : MonoBehaviour
 
     public void SwordSound_Flesh(Vector3 soundPosition)
     {
+        StealthNoise.Make(soundPosition, StealthSettings.Load().fightNoise);
         int rndIndex = Random.Range(0, sfx_SwordSwing_Flesh.Length);
         PlayNewSound(sfx_SwordSwing_Flesh[rndIndex], soundPosition, 100f);
     }
 
     public void SwordSound_Metal(Vector3 soundPosition)
     {
+        StealthNoise.Make(soundPosition, StealthSettings.Load().fightNoise);
         int rndIndex = Random.Range(0, sfx_SwordSwing_Metal.Length);
         PlayNewSound(sfx_SwordSwing_Metal[rndIndex], soundPosition, 100f);
     }
 
     public void BlockOrParrySound(AudioClip[] clips,Vector3 soundPosition)
     {
+        StealthNoise.Make(soundPosition, StealthSettings.Load().fightNoise);
         int rndIndex = Random.Range(0, clips.Length);
         sfx_BlockAndParried.clip = clips[rndIndex];
         PlayNewSound(sfx_BlockAndParried, soundPosition, 100f);
@@ -275,6 +280,7 @@ public class SoundManager : MonoBehaviour
 
     public void FireSound_Impact(Vector3 soundPosition)
     {
+        StealthNoise.Make(soundPosition, StealthSettings.Load().fightNoise);
         int rndIndex = Random.Range(0, sfx_FireSound_Impact.Length);
         PlayNewSound(sfx_FireSound_Impact[rndIndex], soundPosition, 100f);
     }
@@ -297,6 +303,7 @@ public class SoundManager : MonoBehaviour
 
     public void KickSound_Human(Vector3 soundPosition)
     {
+        StealthNoise.Make(soundPosition, StealthSettings.Load().fightNoise);
         PlayNewSound(sfx_Kick_Human, soundPosition, 100f);
     }
 
@@ -323,18 +330,21 @@ public class SoundManager : MonoBehaviour
 
     public void WoodenSound_Hit(Vector3 soundPosition)
     {
+        StealthNoise.Make(soundPosition, StealthSettings.Load().breakNoise);
         int rndIndex = Random.Range(0, sfx_Wooden_Hit.Length);
         PlayNewSound(sfx_Wooden_Hit[rndIndex], soundPosition, 100f);
     }
 
     public void WoodenSound_Break(Vector3 soundPosition)
     {
+        StealthNoise.Make(soundPosition, StealthSettings.Load().breakNoise);
         int rndIndex = Random.Range(0, sfx_Wooden_Break.Length);
         PlayNewSound(sfx_Wooden_Break[rndIndex], soundPosition, 100f);
     }
 
     public void DoorSound_Open(Vector3 soundPosition)
     {
+        StealthNoise.Make(soundPosition, StealthSettings.Load().doorNoise);
         if (sfx_Door_Open == null || sfx_Door_Open.Length == 0) return;
         int rndIndex = Random.Range(0, sfx_Door_Open.Length);
         PlayNewSound(sfx_Door_Open[rndIndex], soundPosition, 30f);
@@ -342,6 +352,7 @@ public class SoundManager : MonoBehaviour
 
     public void DoorSound_Close(Vector3 soundPosition)
     {
+        StealthNoise.Make(soundPosition, StealthSettings.Load().doorNoise);
         if (sfx_Door_Close == null || sfx_Door_Close.Length == 0) return;
         int rndIndex = Random.Range(0, sfx_Door_Close.Length);
         PlayNewSound(sfx_Door_Close[rndIndex], soundPosition, 30f);
@@ -349,6 +360,7 @@ public class SoundManager : MonoBehaviour
 
     public void DoorSound_Impact(Vector3 soundPosition)
     {
+        StealthNoise.Make(soundPosition, StealthSettings.Load().breakNoise);
         if (sfx_Door_Impact == null || sfx_Door_Impact.Length == 0) return;
         int rndIndex = Random.Range(0, sfx_Door_Impact.Length);
         PlayNewSound(sfx_Door_Impact[rndIndex], soundPosition, 30f);

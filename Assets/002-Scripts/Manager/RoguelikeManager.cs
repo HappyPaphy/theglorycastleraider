@@ -12,6 +12,8 @@ public class RoguelikeManager : MonoBehaviour
 {
     public static event Action OnDungeonReady;
     public static bool IsDungeonReady { get; private set; }
+    /// <summary>The "Floor X-Y" title is on screen (or about to be). Other floor-start banners wait until it's gone.</summary>
+    public static bool IsFloorTitleShowing { get; private set; }
 
     public string[] str_DungeonIndex;
     public int dungeonIndex = 0;
@@ -20,11 +22,15 @@ public class RoguelikeManager : MonoBehaviour
 
     [SerializeField] private DungeonFlow[] dungeonFlows;
     [SerializeField] private RuntimeDungeon runtimeDungeon;
+    /// <summary>The DunGen runtime dungeon (its Generator has the current floor's flow and layout).</summary>
+    public RuntimeDungeon DungeonRuntime => runtimeDungeon;
     [SerializeField] private NavMeshSurface navMeshSurface;
 
     [SerializeField] private TextMeshProUGUI text_FloorIndex;
 
     [SerializeField] private Transform playerResetTransform;
+    /// <summary>Where the player is put at the start of each floor.</summary>
+    public Transform PlayerStart => playerResetTransform;
 
     public List<Tile> allDungeonTiles = new List<Tile>();
     public Tile currentActiveTile;
@@ -44,9 +50,15 @@ public class RoguelikeManager : MonoBehaviour
     /// <summary>Turn elite enemies on/off from code (menus, run modifiers...).</summary>
     public void SetEliteEnemies(bool enabled) => eliteEnemiesEnabled = enabled;
 
+    [Header("First floor")]
+    [Tooltip("Build Floor 1-1 from here (with its route exit rooms, like every other floor). The DunGen demo " +
+             "'Generator' component in the scene is switched off so it doesn't build one first.")]
+    [SerializeField] private bool buildFirstFloor = true;
+
     [HideInInspector] public bool isPlayerInTheLastRoom = false;
     private bool isProceedNextFloorOnce = false;
     private bool isSkippingFloor = false;
+    private Coroutine floorTitleRoutine;
 
     public static RoguelikeManager instance;
 
@@ -54,6 +66,16 @@ public class RoguelikeManager : MonoBehaviour
     {
         instance = this;
         IsDungeonReady = false;
+        IsFloorTitleShowing = false;
+
+        // The DunGen demo Generator builds a floor in its Start without route exit rooms: this builds it instead
+        if (buildFirstFloor)
+        {
+            foreach (MonoBehaviour mb in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+            {
+                if (mb != null && mb.GetType().FullName == "DunGen.Demo.Generator") { mb.enabled = false; }
+            }
+        }
     }
 
     private void OnEnable()
@@ -66,6 +88,7 @@ public class RoguelikeManager : MonoBehaviour
 
     private void OnDisable()
     {
+        IsFloorTitleShowing = false; // its coroutine stops with this object
         if (runtimeDungeon != null)
         {
             runtimeDungeon.Generator.OnGenerationStatusChanged -= HandleGenerationStatusChanged;
@@ -76,16 +99,38 @@ public class RoguelikeManager : MonoBehaviour
     {
         isPlayerInTheLastRoom = false; 
 
+        FloorRoutes.ResetRun(); // a new run: no route effects
         MetaRun.BeginRun(); // meta progression: a new run starts (Emeralds, records)
 
         SetUpUI();
+
+        if (buildFirstFloor && Coop.Online) { CoopRun.WantFloor(dungeonIndex); return; } // co-op: everybody builds the same floor (CoopBuildFloor)
+        if (buildFirstFloor && runtimeDungeon != null)
+        {
+            runtimeDungeon.Generate(FloorRoutes.MakeRequest(runtimeDungeon.Generator.Settings)); // + its route exit rooms
+        }
     }
 
     private void Update()
     {
         obj_Enemies.RemoveAll(item => item == null);
 
-        if (isPlayerInTheLastRoom)
+        // Exits: an exit door you're at and facing (the normal one in the last room, or a route exit door in its own
+        // room at the end of a side branch, see FloorRoutes). A last room without an exit door is the exit itself.
+        RouteExit exitDoor = FloorRoutes.ExitUnderPlayer;
+        bool doorlessExitRoom = isPlayerInTheLastRoom && !FloorRoutes.LastRoomHasDoor;
+        FloorRoutes.Tick(doorlessExitRoom, IsDungeonReady && !isProceedNextFloorOnce);
+
+        // Loadout / inventory screen open (the game is paused): no "proceed" prompt over it, and no going down
+        if (EquipmentLoadOut.instance != null && EquipmentLoadOut.instance.isPanelActive)
+        {
+            canvasGroup_ProceedNextFloor.DOKill();
+            canvasGroup_ProceedNextFloor.alpha = 0f; // set, not faded: fades run on game time, which is stopped
+            InputSchemeManager.instance.IsMinimapPressed = false; // a press made in the menu doesn't count after it closes
+            return;
+        }
+
+        if (exitDoor != null || doorlessExitRoom)
         {
             if (canvasGroup_ProceedNextFloor.alpha == 0f)
             {
@@ -99,9 +144,13 @@ public class RoguelikeManager : MonoBehaviour
             if (InputSchemeManager.instance.IsMinimapPressed && !isProceedNextFloorOnce)
             {
                 InputSchemeManager.instance.IsMinimapPressed = false;
+                if (Coop.Online) { CoopRun.AskExit(exitDoor); return; } // co-op: the party goes down together (CoopLeaveFloor)
                 isProceedNextFloorOnce = true;
 
-                StartCoroutine(ProceedToNextFloor());
+                // The way taken decides the next floor (a route exit's route, or none for the normal exit)
+                if (exitDoor != null) { exitDoor.PlayOpen(); }
+                FloorRoutes.Choose(exitDoor != null ? exitDoor.Route : null);
+                StartCoroutine(ProceedToNextFloor(exitDoor != null ? exitDoor.openDuration * 0.8f : 0f)); // let the door swing open first
             }
         }
         else
@@ -114,6 +163,9 @@ public class RoguelikeManager : MonoBehaviour
 
     public int FloorCount => dungeonFlows != null ? dungeonFlows.Length : 0;
 
+    /// <summary>The Dungeon Flow of a floor (0 = Floor 1-1), null past the last floor.</summary>
+    public DungeonFlow FlowAt(int index) => dungeonFlows != null && index >= 0 && index < dungeonFlows.Length ? dungeonFlows[index] : null;
+
     /// <summary>
     /// Dev shortcut (DevFloorSkipper): jump straight to a floor (0 = Floor 1-1) through the normal
     /// next-floor transition, so everything a new floor does still happens.
@@ -123,15 +175,68 @@ public class RoguelikeManager : MonoBehaviour
         if (isProceedNextFloorOnce || !IsDungeonReady || FloorCount == 0) { return false; }
 
         floorIndex = Mathf.Clamp(floorIndex, 0, FloorCount - 1);
+        if (Coop.Online) { return CoopRun.SkipTo(floorIndex); }
         isProceedNextFloorOnce = true;
         isSkippingFloor = true; // cheat skip (floor records only)
+        FloorRoutes.Choose(null);
         dungeonIndex = floorIndex - 1; // ProceedToNextFloor steps it up by one
         StartCoroutine(ProceedToNextFloor());
         return true;
     }
 
-    private IEnumerator ProceedToNextFloor()
+    // ---------- Co-op (CoopRun decides when) ----------
+
+    /// <summary>Builds a floor from this number: the same number gives the same floor on every PC.</summary>
+    public void CoopBuildFloor(int index, int seed)
     {
+        IsDungeonReady = false;
+        CoopPlayers.HideAll();
+        foreach (GameObject enemy in obj_Enemies) { if (enemy != null) { Destroy(enemy); } }
+        obj_Enemies.Clear();
+        allDungeonTiles.Clear();
+        FloorCleanup.Clear();
+
+        DunGen.Generation.DungeonGeneratorSettings settings = runtimeDungeon.Generator.Settings;
+        if (index != dungeonIndex)
+        {
+            dungeonIndex = index;
+            settings.DungeonFlow = dungeonFlows[index];
+        }
+        bool randomize = settings.ShouldRandomizeSeed;
+        UnityEngine.Random.State dice = UnityEngine.Random.state;
+        settings.ShouldRandomizeSeed = false;
+        settings.Seed = seed;
+        UnityEngine.Random.InitState(seed);
+        runtimeDungeon.Generate(FloorRoutes.MakeRequest(settings));
+        settings.ShouldRandomizeSeed = randomize;
+        UnityEngine.Random.state = dice;
+        isPlayerInTheLastRoom = false;
+        isProceedNextFloorOnce = false;
+    }
+
+    /// <summary>The whole party goes down: through this exit, or (skipTo 0 or more) by a cheat to that floor.</summary>
+    public void CoopLeaveFloor(RouteExit door, int skipTo)
+    {
+        if (isProceedNextFloorOnce) { return; }
+        isProceedNextFloorOnce = true;
+        if (door != null) { door.PlayOpen(); }
+        FloorRoutes.Choose(door != null ? door.Route : null);
+        if (skipTo >= 0)
+        {
+            isSkippingFloor = true;
+            dungeonIndex = skipTo - 1; // ProceedToNextFloor steps it up by one
+        }
+        StartCoroutine(ProceedToNextFloor(door != null ? door.openDuration * 0.8f : 0f));
+    }
+
+    private IEnumerator ProceedToNextFloor(float delay = 0f)
+    {
+        if (delay > 0f)
+        {
+            canvasGroup_ProceedNextFloor.DOKill();
+            canvasGroup_ProceedNextFloor.DOFade(0f, 0.2f).SetUpdate(false);
+            yield return new WaitForSeconds(delay);
+        }
         IsDungeonReady = false;
         canvasGroup_ProceedNextFloor.DOKill();
         canvasGroup_ProceedNextFloor.DOFade(0f, 0.3f).SetUpdate(false);
@@ -169,6 +274,7 @@ public class RoguelikeManager : MonoBehaviour
         {
             // Last floor cleared: the run is over
             // Run won: show the run summary (Emeralds earned), then the main menu
+            CoopRun.Win();
             if (!wasSkip)
             {
                 MetaRun.EndRun(true);
@@ -185,7 +291,15 @@ public class RoguelikeManager : MonoBehaviour
 
         runtimeDungeon.Generator.Settings.DungeonFlow = dungeonFlows[dungeonIndex];
 
-        runtimeDungeon.Generate();
+        if (Coop.Online) // co-op: when everybody has got this far, all build the next floor (CoopBuildFloor)
+        {
+            isPlayerInTheLastRoom = false;
+            isProceedNextFloorOnce = false;
+            CoopRun.WantFloor(dungeonIndex);
+            yield break;
+        }
+
+        runtimeDungeon.Generate(FloorRoutes.MakeRequest(runtimeDungeon.Generator.Settings)); // + the route's extra room
         isPlayerInTheLastRoom = false;
         isProceedNextFloorOnce = false;
     }
@@ -213,9 +327,12 @@ public class RoguelikeManager : MonoBehaviour
             canvasGroup_ProceedNextFloor.DOKill();
             canvasGroup_ProceedNextFloor.alpha = 0f;
             canvasGroup_BlackFadeUI.DOFade(0f, 0.5f).SetUpdate(false);
+            LoopCorridors.Build(generator); // loops between rooms (before the bake so enemies can use them)
+            IsFloorTitleShowing = true; // set before the bake: OnDungeonReady starts banners (route arrival) that wait for the title
             BakeDungeonNavMesh();
 
-            StartCoroutine(ShowFloorNumber());
+            if (floorTitleRoutine != null) { StopCoroutine(floorTitleRoutine); }
+            floorTitleRoutine = StartCoroutine(ShowFloorNumber());
 
             // Meta progression: record the floor; on the first floor of the run, apply bought Camp boosts
             MetaRun.EnteredFloor(dungeonIndex);
@@ -225,11 +342,15 @@ public class RoguelikeManager : MonoBehaviour
 
     private IEnumerator ShowFloorNumber()
     {
+        IsFloorTitleShowing = true;
         text_FloorIndex.text = $"{str_DungeonIndex[dungeonIndex]}";
         yield return new WaitForSeconds(0.7f);
         canvasGroup_TextFloorIndex.DOFade(1f, 0.5f).SetUpdate(false);
         yield return new WaitForSeconds(2f);
         canvasGroup_TextFloorIndex.DOFade(0f, 0.5f).SetUpdate(false);
+        yield return new WaitForSeconds(0.5f); // until the fade-out is done
+        IsFloorTitleShowing = false;
+        floorTitleRoutine = null;
     }
 
     private IEnumerator TeleportPlayerSafe()
@@ -244,7 +365,7 @@ public class RoguelikeManager : MonoBehaviour
             if (cc != null) cc.enabled = false;
 
             // Teleport the player
-            PlayerController.instance.transform.position = playerResetTransform.position;
+            PlayerController.instance.transform.position = CoopPlayers.StartAt(playerResetTransform.position);
 
             // Force Unity's physics engine to instantly recognize the new position
             Physics.SyncTransforms();

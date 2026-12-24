@@ -651,9 +651,9 @@ public class PlayerPerkManager : MonoBehaviour
         // Short dramatic slow-down, like Sword Time
         if (Time.timeScale > 0.5f)
         {
-            Time.timeScale = 0.35f;
+            Coop.SetTimeScale(0.35f);
             yield return new WaitForSecondsRealtime(0.4f);
-            if (Time.timeScale > 0f && Time.timeScale < 0.5f) { Time.timeScale = 1f; }
+            if (Time.timeScale > 0f && Time.timeScale < 0.5f) { Coop.SetTimeScale(1f); }
         }
     }
 
@@ -753,7 +753,7 @@ public class PlayerPerkManager : MonoBehaviour
     private IEnumerator SwordTimeRoutine(float duration)
     {
         swordTimeActive = true;
-        Time.timeScale = SwordTimeScale; // Slow time
+        Coop.SetTimeScale(SwordTimeScale); // Slow time
         PlaySwordTimeSound();
         if (CameraPostProcessEffect.Instance != null) { CameraPostProcessEffect.Instance.SetSwordTime(true); } // camera turns blue
         yield return new WaitForSecondsRealtime(duration);
@@ -803,7 +803,7 @@ public class PlayerPerkManager : MonoBehaviour
         if (stopSwordTimeSoundOnEnd && swordTimeAudio != null) { swordTimeAudio.Stop(); }
         if (CameraPostProcessEffect.Instance != null) { CameraPostProcessEffect.Instance.SetSwordTime(false); }
         // Only undo our own slow-down: if a menu paused the game (0) meanwhile, leave its time alone
-        if (Mathf.Approximately(Time.timeScale, SwordTimeScale)) { Time.timeScale = 1f; }
+        if (Mathf.Approximately(Time.timeScale, SwordTimeScale)) { Coop.SetTimeScale(1f); }
     }
 
     // --- CONTINUOUS TICK PERKS ---

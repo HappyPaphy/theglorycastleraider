@@ -95,7 +95,7 @@ public class EnemyArcher : EnemyEntity
         switch (currentState)
         {
             case EnemyArcherState.Idle:
-                SafeStopAgent(true);
+                if (!CalmWalking) { SafeStopAgent(true); }
                 if (isPlayerDetected && stateTimer <= 0f)
                 {
                     currentState = EnemyArcherState.Reposition;
@@ -148,7 +148,7 @@ public class EnemyArcher : EnemyEntity
             case EnemyArcherState.Attack:
                 SafeStopAgent(true);
 
-                if (PlayerController.instance.CharacterHealthComponent.CurrentHP <= 0) { return; }
+                if (TargetIsDown) { return; }
 
                 if (!isShootingOnce)
                 {
@@ -192,7 +192,7 @@ public class EnemyArcher : EnemyEntity
     // Chest height of the player's capsule (the transform pivot is at the feet or the middle depending on setup)
     private Vector3 PlayerAimPoint()
     {
-        CharacterController cc = playerTransform.GetComponent<CharacterController>();
+        Collider cc = Players.Body(playerTransform);
         if (cc != null)
         {
             Bounds b = cc.bounds;
@@ -221,6 +221,8 @@ public class EnemyArcher : EnemyEntity
 
             GameObject arrowObj = Instantiate(arrowPrefab, firePoint.position, Quaternion.LookRotation(shootDir));
             ArrowProjectile arrow = arrowObj.GetComponent<ArrowProjectile>();
+
+            CoopEnemies.SendShot(this, CoopEnemies.Shots.Arrow, firePoint.position, shootDir);
 
             if (arrow != null)
             {
@@ -276,11 +278,11 @@ public class EnemyArcher : EnemyEntity
 
         if (isLeftHand)
         {
-            damageKnockbackForce = PlayerWeaponManager.instance.leftHandWeapon.damageKnockbackForce;
+            damageKnockbackForce = CoopEnemies.WeaponKnockback(true);
         }
         else
         {
-            damageKnockbackForce = PlayerWeaponManager.instance.rightHandWeapon.damageKnockbackForce;
+            damageKnockbackForce = CoopEnemies.WeaponKnockback(false);
         }
 
         ApplyKnockback(damageKnockbackForce);
@@ -451,9 +453,26 @@ public class EnemyArcher : EnemyEntity
     };
 
     private int lastStateHash;
+
+    // After a jump / ladder climb: put the current state's animation back (see EnemyEntity.OnDropLinkFinished)
+    protected override void OnDropLinkFinished() => ReassertStateBool(lastStateHash, anim);
+
+    // Lost the player (loop tunnel): only while moving about, not mid-shot or hurt
+    protected override bool OnLostTrail()
+    {
+        if (isExecuted || isStunned) { return false; }
+        if (currentState != EnemyArcherState.Idle && currentState != EnemyArcherState.Reposition) { return false; }
+        currentState = EnemyArcherState.Idle;
+        stateTimer = 0f;
+        return true;
+    }
+    protected override bool UsesStealth => true;
+    public override bool IsIdle => currentState == EnemyArcherState.Idle;
+    private EnemyArcherState Shown => currentState == EnemyArcherState.Idle && CalmWalking ? EnemyArcherState.Reposition : currentState; // on patrol
+
     private void ChooseAnimation()
     {
-        if (StateToHash.TryGetValue(currentState, out int currentHash))
+        if (StateToHash.TryGetValue(Shown, out int currentHash))
         {
             if (currentHash == lastStateHash) return;
 

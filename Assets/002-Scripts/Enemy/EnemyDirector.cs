@@ -51,7 +51,7 @@ public class EnemyDirector : MonoBehaviour
     {
         if (activeAttackers.Contains(enemy)) return true;
 
-        if (activeAttackers.Count < maxActiveAttackers)
+        if (activeAttackers.Count < maxActiveAttackers + Coop.PlayerCount - 1)
         {
             activeAttackers.Add(enemy);
             return true;

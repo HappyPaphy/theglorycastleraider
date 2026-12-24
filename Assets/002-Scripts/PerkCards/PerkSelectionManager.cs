@@ -20,6 +20,9 @@ public class PerkOffer
     public int upgradeFromLevel;
     public bool IsUpgrade => upgradeFromLevel > 0;
 
+    /// <summary>Levels this card adds when stacked on a perk you own (the rolled card's own level).</summary>
+    public int gain;
+
     public PerkOffer(
         PerkCardDefinition definition,
         int level)
@@ -40,6 +43,8 @@ public class PerkSelectionManager : MonoBehaviour
     [Tooltip("Every perk card (all levels). Used to find the next level when a card upgrades a perk you own. " +
              "Filled by Tools > Perks > Fill Perk Card List.")]
     [SerializeField] private List<PerkCardDefinition> allCards = new List<PerkCardDefinition>();
+    /// <summary>Every perk card (the shuffle's slot-machine reels spin through their icons).</summary>
+    public IReadOnlyList<PerkCardDefinition> AllCards => allCards;
 
     [Header("Testing")]
     [SerializeField] private EnergyOrbDefinition commonOrb;
@@ -131,6 +136,7 @@ public class PerkSelectionManager : MonoBehaviour
         selectedReplacementSlot = -1;
 
         PerkOffer[] savedOffers = orbPickup != null ? orbPickup.GetSavedOffers() : null;
+        bool firstRoll = false;
 
         if (savedOffers != null && savedOffers.Length == offers.Length)
         {
@@ -140,6 +146,7 @@ public class PerkSelectionManager : MonoBehaviour
         else
         {
             GenerateOffers();
+            firstRoll = true;
         }
 
         CurrentState = SelectionState.Choosing;
@@ -150,6 +157,9 @@ public class PerkSelectionManager : MonoBehaviour
             selectedOfferIndex,
             inventory,
             coinWallet.Coins);
+
+        // The orb's first roll spins like a shuffle (reopening the same orb shows its saved cards straight away)
+        if (firstRoll) { ui.PlayShuffleSpin(); }
 
         InputSchemeManager.instance.OnInputActiveChange.Invoke();
     }
@@ -201,6 +211,8 @@ public class PerkSelectionManager : MonoBehaviour
             inventory,
             coinWallet.Coins,
             false);
+
+        ui.PlayShuffleSpin(); // slot-machine reels that land on the new cards
     }
 
     public void Confirm(int offerIndex)
@@ -244,19 +256,18 @@ public class PerkSelectionManager : MonoBehaviour
         if (ownedSlot >= 0)
         {
             int ownedLevel = inventory.GetSlot(ownedSlot).level;
-            PerkCardDefinition upgraded = selectedOffer.definition;
 
-            // Offer was rolled before you got the perk elsewhere: still give the next level
-            if (selectedOffer.level <= ownedLevel)
-            {
-                upgraded = GetCard(selectedOffer.definition.PerkStat, ownedLevel + 1);
-            }
+            // Stack: the card's level adds to the level you own, capped at the perk's max.
+            // Worked out again here in case your level changed since this orb was rolled.
+            int gain = selectedOffer.gain > 0 ? selectedOffer.gain : selectedOffer.definition.Level;
+            PerkCardDefinition upgraded = GetStackedCard(selectedOffer.definition.PerkStat, ownedLevel, gain);
 
-            if (upgraded != null)
-            {
-                inventory.Replace(ownedSlot, upgraded, upgraded.Level);
-                OnChanged?.Invoke();
-            }
+            // Already at max level: keep the orb, pick another card instead
+            if (upgraded == null || upgraded.Level <= ownedLevel)
+                return;
+
+            inventory.Replace(ownedSlot, upgraded, upgraded.Level);
+            OnChanged?.Invoke();
 
             ConsumeCurrentOrb();
             Close();
@@ -361,6 +372,37 @@ public class PerkSelectionManager : MonoBehaviour
         return null;
     }
 
+    /// <summary>Highest level that exists for this perk (0 if it has no cards).</summary>
+    public int GetMaxLevel(PerkType perkType)
+    {
+        int max = 0;
+        foreach (PerkCardDefinition card in allCards)
+        {
+            if (card != null && card.PerkStat == perkType && card.Level > max)
+                max = card.Level;
+        }
+        return max;
+    }
+
+    /// <summary>
+    /// The card you end up with when a card worth <paramref name="gain"/> levels is stacked on
+    /// <paramref name="ownedLevel"/>: owned + gain, capped at the perk's max level.
+    /// Skips gaps by taking the highest card at or below that level.
+    /// </summary>
+    public PerkCardDefinition GetStackedCard(PerkType perkType, int ownedLevel, int gain)
+    {
+        int max = GetMaxLevel(perkType);
+        int target = Mathf.Min(ownedLevel + Mathf.Max(1, gain), max);
+
+        for (int lv = target; lv > ownedLevel; lv--)
+        {
+            PerkCardDefinition card = GetCard(perkType, lv);
+            if (card != null)
+                return card;
+        }
+        return null;
+    }
+
     /// <summary>Tell listeners (perk stats, inventory UI) the inventory changed, e.g. after a slot unlock.</summary>
     public void NotifyChanged()
     {
@@ -420,8 +462,8 @@ public class PerkSelectionManager : MonoBehaviour
 
     private void GenerateOffers()
     {
-        // Build the candidates: perks you don't own as they are; perks you own become their next level
-        // (an UPGRADE offer). Maxed perks, and upgrades above this orb's tier, are left out.
+        // Build the candidates: perks you don't own as they are; on perks you own the card's level
+        // stacks on top (an UPGRADE offer, owned + card level, capped at max). Maxed perks are left out.
         List<PerkOffer> candidates = new List<PerkOffer>();
         HashSet<PerkCardDefinition> seen = new HashSet<PerkCardDefinition>();
 
@@ -439,15 +481,15 @@ public class PerkSelectionManager : MonoBehaviour
 
             if (owned > 0)
             {
-                offerCard = GetCard(card.PerkStat, owned + 1);
-                if (offerCard == null || offerCard.Tier > currentOrb.Tier)
-                    continue;
+                offerCard = GetStackedCard(card.PerkStat, owned, card.Level);
+                if (offerCard == null)
+                    continue; // already at max level
             }
 
             if (!seen.Add(offerCard))
                 continue;
 
-            candidates.Add(new PerkOffer(offerCard, offerCard.Level) { upgradeFromLevel = owned });
+            candidates.Add(new PerkOffer(offerCard, offerCard.Level) { upgradeFromLevel = owned, gain = card.Level });
         }
 
         // Nothing left (everything maxed): fall back to the plain pool so the orb still shows cards
@@ -456,7 +498,7 @@ public class PerkSelectionManager : MonoBehaviour
             foreach (PerkCardDefinition card in currentOrb.CardPool)
             {
                 if (card != null && MetaUnlocks.IsPerkUnlocked(card.PerkStat) && seen.Add(card))
-                    candidates.Add(new PerkOffer(card, card.Level));
+                    candidates.Add(new PerkOffer(card, card.Level) { gain = card.Level });
             }
         }
 
@@ -477,7 +519,7 @@ public class PerkSelectionManager : MonoBehaviour
 
             int index = UnityEngine.Random.Range(0, remaining.Count);
             PerkOffer pick = remaining[index];
-            offers[i] = new PerkOffer(pick.definition, pick.level) { upgradeFromLevel = pick.upgradeFromLevel };
+            offers[i] = new PerkOffer(pick.definition, pick.level) { upgradeFromLevel = pick.upgradeFromLevel, gain = pick.gain };
 
             if (!currentOrb.AllowDuplicateOffers)
                 remaining.RemoveAt(index);

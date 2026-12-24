@@ -109,7 +109,7 @@ public class EliteEnemy : MonoBehaviour
         EliteSettings settings = EliteSettings.Load();
         if (enemyObject == null || settings == null) { return null; }
 
-        float chance = settings.ChanceForFloor(floorIndex) + PlayerCurses.EliteChanceBonus; // curses (e.g. Hunted)
+        float chance = settings.ChanceForFloor(floorIndex) + PlayerCurses.EliteChanceBonus + FloorRoutes.EliteChanceBonus; // curses (e.g. Hunted), the route taken
         if (Random.value >= chance) { return null; }
         return MakeElite(enemyObject, floorIndex);
     }
@@ -234,6 +234,7 @@ public class EliteEnemy : MonoBehaviour
     /// <summary>The elite just damaged the player.</summary>
     public void OnDealtDamage(float damage)
     {
+        if (Coop.IsClient) { CoopEnemies.SendAnswer(enemy, CoopEnemies.Answer.Drained, false, damage); return; } // co-op: the real one heals
         if (effects.lifeSteal <= 0f || damage <= 0f || hasDied) { return; }
 
         enemy.CharacterHealthComponent.Heal(damage * effects.lifeSteal);
@@ -242,6 +243,31 @@ public class EliteEnemy : MonoBehaviour
 
     /// <summary>The player kicked the elite.</summary>
     public void OnKicked()
+    {
+        if (Coop.IsClient) { CoopEnemies.Send(enemy, CoopEnemies.Blow.WardKick); return; }
+        BreakWard();
+        CoopEnemies.SendWard(enemy);
+    }
+
+    /// <summary>The numbers of its traits in the settings (co-op: the others show the same ones).</summary>
+    public byte[] TraitNumbers()
+    {
+        var numbers = new List<byte>();
+        foreach (EliteTraitDefinition t in traits) { int i = settings.traitPool.IndexOf(t); if (i >= 0) { numbers.Add((byte)i); } }
+        return numbers.ToArray();
+    }
+
+    /// <summary>Co-op: the ring, name and size on a puppet.</summary>
+    public static void MakeLook(EnemyEntity puppet, byte[] numbers)
+    {
+        EliteSettings settings = EliteSettings.Load();
+        if (settings == null || puppet.Elite != null) { return; }
+        var picked = new List<EliteTraitDefinition>();
+        foreach (byte n in numbers) { if (n < settings.traitPool.Count && settings.traitPool[n] != null) { picked.Add(settings.traitPool[n]); } }
+        if (picked.Count > 0) { puppet.gameObject.AddComponent<EliteEnemy>().Initialize(puppet, settings, picked); }
+    }
+
+    public void BreakWard()
     {
         if (!effects.hasWard) { return; }
 
@@ -304,7 +330,7 @@ public class EliteEnemy : MonoBehaviour
         // Bonus coins on top of the normal drop: global elite bonus + every trait's bonus
         float bonusMultiplier = Mathf.Max(0f, settings.coinMultiplier - 1f) + effects.bonusCoins;
         int bonus = Mathf.RoundToInt(enemy.RollCoinDrop() * bonusMultiplier);
-        if (bonus > 0) { CoinPickup.Drop(pos + Vector3.up * 0.8f, bonus, 6); }
+        if (bonus > 0 && !Coop.IsClient) { CoinPickup.Drop(pos + Vector3.up * 0.8f, bonus, 6); }
     }
 
     private GameObject RollPotion()
@@ -366,7 +392,7 @@ public class EliteEnemy : MonoBehaviour
         }
 
         // Other enemies
-        if (effects.explosionEnemyDamage > 0f)
+        if (effects.explosionEnemyDamage > 0f && !Coop.IsClient)
         {
             var hit = new HashSet<EnemyEntity>();
             foreach (Collider c in Physics.OverlapSphere(center, radius, 1 << 7, QueryTriggerInteraction.Ignore))
@@ -384,6 +410,7 @@ public class EliteEnemy : MonoBehaviour
             player.cameraBob.TriggerShake(0.35f, 0.18f);
         }
         if (SoundManager.instance != null) { SoundManager.instance.FireSound_Impact(center); }
+        ExplosionEffect.Spawn(settings.explosionEffect, enemy.transform.position + Vector3.up * 0.5f, radius); // flash, fireball, embers, smoke
 
         if (ring != null)
         {

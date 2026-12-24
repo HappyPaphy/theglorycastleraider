@@ -31,7 +31,8 @@ public class ShopRowUI : MonoBehaviour, ISelectHandler, IPointerEnterHandler
 
     public void OnPointerEnter(PointerEventData eventData)
     {
-        // Mouse hover selects the row, so keyboard/gamepad and mouse stay in sync
+        // Mouse mode: hovering selects the row (keyboard / gamepad mode keeps its own selection)
+        if (!UIInputMode.IsPointer) { return; }
         if (EventSystem.current != null && button != null) { EventSystem.current.SetSelectedGameObject(button.gameObject); }
     }
 

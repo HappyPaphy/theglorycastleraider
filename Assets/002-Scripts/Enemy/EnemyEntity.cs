@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.AI;
 
-public class EnemyEntity : CharacterEntity
+public partial class EnemyEntity : CharacterEntity // co-op: Coop/EnemyEntity.Coop.cs
 {
     public GameObject decapitatedHeadPrefab;
     [SerializeField] protected FaceToCamera faceToCamera;
@@ -64,6 +64,25 @@ public class EnemyEntity : CharacterEntity
     public bool IsPlayerDetected => isPlayerDetected;
     public bool IsDead => isDied;
 
+    // ---- stealth: what it does before it notices the player, and how it loses them (EnemyStealth, StealthSettings) ----
+
+    /// <summary>The enemy can be sneaked past: it has an Idle state in which EnemyStealth may walk it around. Bosses don't.</summary>
+    protected virtual bool UsesStealth => false;
+    /// <summary>In its Idle state: not fighting, hurt or knocked down.</summary>
+    public virtual bool IsIdle => false;
+
+    public EnemyStealth Stealth { get; protected set; }
+    /// <summary>Walking around without knowing about the player: show the walking animation in the Idle state.</summary>
+    protected bool CalmWalking => Stealth != null && Stealth.IsWalking;
+    /// <summary>Never loses the player (a challenge room's waves).</summary>
+    [HideInInspector] public bool KeepsTrail;
+    public bool IsBeingExecuted => deathAnimSpeedLocked;
+    public bool IsBreakingObstacle => blockingObstacle != null;
+    public float DetectionRadius => detectionRadius;
+    public float ViewAngle => viewAngle;
+    /// <summary>Elites and Brutes: a sneak attack hurts them badly but doesn't kill them at once.</summary>
+    public bool IsTough => Elite != null || !canBeElite;
+
     protected void OnEnable()
     {
         if (RoguelikeManager.instance != null)
@@ -81,6 +100,7 @@ public class EnemyEntity : CharacterEntity
 
     private void OnDisable()
     {
+        OnDisableDropLink();
         if (RoguelikeManager.instance != null)
             RoguelikeManager.OnDungeonReady -= EnableAgent;
     }
@@ -107,8 +127,282 @@ public class EnemyEntity : CharacterEntity
                 agent.enabled = false;
             }
         }
-            
+        if (agent != null) { agent.autoTraverseOffMeshLink = false; } // drop links are crossed by TraverseDropLink
+
         base.Awake();
+    }
+
+    // =========================================================
+    // DROP LINKS (jump off a ledge / slide down a ladder, see EnemyDropLink)
+    // =========================================================
+
+    [Header("Drop Links")]
+    [Tooltip("Seconds of hang time for a 1 m drop when jumping down (longer drops take a bit longer).")]
+    [SerializeField] protected float dropJumpTime = 0.45f;
+    [Tooltip("How high above the start the jump arcs (metres).")]
+    [SerializeField] protected float dropJumpArc = 0.5f;
+    [Tooltip("Metres per second sliding down a ladder.")]
+    [SerializeField] protected float ladderSlideSpeed = 6f;
+    [Tooltip("Seconds for a 1 m jump UP onto a higher spot (higher jumps take a bit longer).")]
+    [SerializeField] protected float upJumpTime = 0.4f;
+    [Tooltip("How far above the top the jump up arcs (metres).")]
+    [SerializeField] protected float upJumpArc = 0.4f;
+    [Tooltip("Metres per second climbing up a ladder.")]
+    [SerializeField] protected float ladderClimbUpSpeed = 3f;
+
+    private System.Collections.IEnumerator dropRoutine;
+    private int dropHeartbeat; // last frame the jump / climb coroutine ran (it can be killed by StopAllCoroutines)
+
+    /// <summary>True while jumping down / up or sliding down / climbing up a ladder.</summary>
+    public virtual bool IsTraversingLink => dropRoutine != null;
+
+    // ---- Drop animations: animator bools "IsJumpDown" / "IsLadderSlide" (states JumpDown / LadderSlide, see
+    // EnemyDropAnimSetup). While one plays, the enemy's own state bool is held off and given back afterwards.
+    public const string AnimParamJumpDown = "IsJumpDown";
+    public const string AnimParamLadderSlide = "IsLadderSlide";
+    public const string AnimParamJumpUp = "IsJumpUp";
+    public const string AnimParamLadderClimb = "IsLadderClimb";
+    private static readonly int HashJumpDown = Animator.StringToHash(AnimParamJumpDown);
+    private static readonly int HashLadderSlide = Animator.StringToHash(AnimParamLadderSlide);
+    private static readonly int HashJumpUp = Animator.StringToHash(AnimParamJumpUp);
+    private static readonly int HashLadderClimb = Animator.StringToHash(AnimParamLadderClimb);
+    private static bool IsDropBool(int h) => h == HashJumpDown || h == HashLadderSlide || h == HashJumpUp || h == HashLadderClimb;
+    private Animator[] dropAnimators;
+    private int dropAnimHash;                                 // the drop bool playing (0 = none)
+    private readonly System.Collections.Generic.List<int> heldBools = new System.Collections.Generic.List<int>();
+
+    private void BeginDropAnim(int hash)
+    {
+        if (dropAnimators == null)
+        {
+            var list = new System.Collections.Generic.List<Animator>();
+            foreach (Animator a in GetComponentsInChildren<Animator>(true)) { if (HasBool(a, HashJumpDown)) { list.Add(a); } }
+            dropAnimators = list.ToArray();
+        }
+        if (dropAnimators.Length == 0) { return; }
+        dropAnimHash = hash;
+        heldBools.Clear();
+        HoldStateBools();
+    }
+
+    // Every frame of the drop: any state bool the enemy turns on is switched off again (and remembered)
+    private void HoldStateBools()
+    {
+        if (dropAnimHash == 0) { return; }
+        if (isDied) { EndDropAnim(); return; } // dying mid-drop: let the death play
+        bool captured = false;
+        foreach (Animator a in dropAnimators)
+        {
+            if (a == null || a.runtimeAnimatorController == null) { continue; }
+            foreach (AnimatorControllerParameter p in a.parameters)
+            {
+                if (p.type != AnimatorControllerParameterType.Bool || IsDropBool(p.nameHash)) { continue; }
+                if (!a.GetBool(p.nameHash)) { continue; }
+                if (!captured) { heldBools.Clear(); captured = true; } // the enemy keeps one state bool on: keep the newest
+                if (!heldBools.Contains(p.nameHash)) { heldBools.Add(p.nameHash); }
+                a.SetBool(p.nameHash, false);
+            }
+            if (HasBool(a, dropAnimHash)) { a.SetBool(dropAnimHash, true); }
+        }
+    }
+
+    private void EndDropAnim()
+    {
+        if (dropAnimHash == 0) { return; }
+        foreach (Animator a in dropAnimators)
+        {
+            if (a == null || a.runtimeAnimatorController == null) { continue; }
+            if (HasBool(a, dropAnimHash)) { a.SetBool(dropAnimHash, false); }
+
+            // The enemy already set a newer state (e.g. IsDied when killed on the ladder): keep that one.
+            // Otherwise give back the state it had when the climb took over.
+            var on = new System.Collections.Generic.List<int>();
+            foreach (AnimatorControllerParameter p in a.parameters)
+            {
+                if (p.type == AnimatorControllerParameterType.Bool && !IsDropBool(p.nameHash) && a.GetBool(p.nameHash)) { on.Add(p.nameHash); }
+            }
+            if (on.Count == 0)
+            {
+                foreach (int h in heldBools) { if (HasBool(a, h)) { a.SetBool(h, true); on.Add(h); } }
+            }
+            LeaveDropState(a, on);
+        }
+        dropAnimHash = 0;
+        heldBools.Clear();
+        if (!isDied) { OnDropLinkFinished(); }
+    }
+
+    // ---- Leaving the climb / jump state ----
+    // The drop states have no frames drawn yet (and even with frames, relying only on the animator's
+    // transitions could leave the enemy frozen on the ladder pose): when the climb ends, jump straight into
+    // the state of the enemy's own bool, or Idle.
+    private static readonly int[] DropStates =
+    {
+        Animator.StringToHash("Base Layer.JumpDown"), Animator.StringToHash("Base Layer.LadderSlide"),
+        Animator.StringToHash("Base Layer.JumpUp"), Animator.StringToHash("Base Layer.LadderClimb"),
+    };
+    private static readonly int IdleState = Animator.StringToHash("Base Layer.Idle");
+
+    private static bool InDropState(Animator a)
+    {
+        if (a == null || !a.isActiveAndEnabled || a.runtimeAnimatorController == null) { return false; }
+        int cur = a.GetCurrentAnimatorStateInfo(0).fullPathHash;
+        foreach (int s in DropStates) { if (cur == s) { return true; } }
+        return false;
+    }
+
+    // "IsDamageLeft" -> Base Layer.DamageLeft, "IsAttack1" -> Base Layer.Attack1 (or Attack). 0 = no such state.
+    protected static int StateForBool(Animator a, int boolHash)
+    {
+        if (a == null || a.runtimeAnimatorController == null || boolHash == 0) { return 0; }
+        foreach (AnimatorControllerParameter p in a.parameters)
+        {
+            if (p.nameHash != boolHash) { continue; }
+            string name = p.name.StartsWith("Is") ? p.name.Substring(2) : p.name;
+            int h = Animator.StringToHash("Base Layer." + name);
+            if (a.HasState(0, h)) { return h; }
+            string trimmed = name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+            h = Animator.StringToHash("Base Layer." + trimmed);
+            return trimmed != name && a.HasState(0, h) ? h : 0;
+        }
+        return 0;
+    }
+
+    private static void LeaveDropState(Animator a, System.Collections.Generic.List<int> bools)
+    {
+        if (!InDropState(a)) { return; }
+        int target = 0;
+        foreach (int h in bools) { target = StateForBool(a, h); if (target != 0) { break; } }
+        if (target == 0 && a.HasState(0, IdleState)) { target = IdleState; }
+        if (target != 0) { a.Play(target, 0, 0f); }
+    }
+
+    /// <summary>
+    /// Called when a jump / ladder climb ends: re-apply the enemy's own animation state. The enemy's state may have
+    /// changed (or its bool been lost) while the climb animation was holding it, and its ChooseAnimation only sets
+    /// bools when the state changes, so override this to put the current state's bool back.
+    /// </summary>
+    protected virtual void OnDropLinkFinished() { }
+
+    /// <summary>Puts this state bool back on (main + blood animators) and leaves a leftover climb / jump state.</summary>
+    protected void ReassertStateBool(int boolHash, Animator main)
+    {
+        if (boolHash == 0) { return; }
+        foreach (Animator a in new[] { main, animGore34, animGore67 })
+        {
+            if (a == null || a.runtimeAnimatorController == null || !HasBool(a, boolHash)) { continue; }
+            a.SetBool(boolHash, true);
+            if (InDropState(a))
+            {
+                int s = StateForBool(a, boolHash);
+                if (s == 0 && a.HasState(0, IdleState)) { s = IdleState; }
+                if (s != 0) { a.Play(s, 0, 0f); }
+            }
+        }
+    }
+
+    private static bool HasBool(Animator a, int hash)
+    {
+        if (a == null || a.runtimeAnimatorController == null) { return false; }
+        foreach (AnimatorControllerParameter p in a.parameters) { if (p.nameHash == hash && p.type == AnimatorControllerParameterType.Bool) { return true; } }
+        return false;
+    }
+
+    private void UpdateDropLink()
+    {
+        if (dropRoutine != null || agent == null || !agent.isActiveAndEnabled || !agent.isOnNavMesh || !agent.isOnOffMeshLink) { return; }
+
+        OffMeshLinkData data = agent.currentOffMeshLinkData;
+        EnemyDropLink drop = EnemyDropLink.FromOwner(data.owner, out bool up);
+        if (drop != null && !(up ? drop.IsUpOpen : drop.IsOpen)) { return; } // the player started climbing / moved: wait here
+
+        dropRoutine = TraverseDropLink(data, drop, up);
+        StartCoroutine(dropRoutine);
+    }
+
+    private System.Collections.IEnumerator TraverseDropLink(OffMeshLinkData data, EnemyDropLink drop, bool up)
+    {
+        dropHeartbeat = Time.frameCount;
+        Vector3 from = transform.position;
+        Vector3 to = data.endPos + Vector3.up * agent.baseOffset;
+        Vector3 flatDir = to - from; flatDir.y = 0f;
+        if (flatDir.sqrMagnitude > 0.001f) { transform.rotation = Quaternion.LookRotation(flatDir.normalized); }
+        currentKnockback = Vector3.zero;
+
+        bool onLadder_ = drop != null && drop.kind == EnemyDropLink.DropKind.Ladder;
+        if (drop == null) { up = to.y > from.y + 0.3f; }
+        BeginDropAnim(onLadder_ ? (up ? HashLadderClimb : HashLadderSlide) : (up ? HashJumpUp : HashJumpDown));
+        float speedScale = SpeedMultiplier > 0.01f ? Mathf.Sqrt(SpeedMultiplier) : 1f;
+
+        if (onLadder_ && up)
+        {
+            // Step to the foot of the ladder, climb straight up it, step over onto the top
+            Vector3 onLadder = drop.ladder != null ? drop.ladder.transform.position + drop.ladder.Out * 0.35f : Vector3.Lerp(from, to, 0.5f);
+            Vector3 bottom = new Vector3(onLadder.x, from.y, onLadder.z);
+            Vector3 top = new Vector3(onLadder.x, to.y, onLadder.z);
+            yield return MoveTo(from, bottom, 0.15f, 0f);
+            yield return MoveTo(bottom, top, Mathf.Abs(top.y - bottom.y) / Mathf.Max(0.5f, ladderClimbUpSpeed * speedScale), 0f);
+            yield return MoveTo(top, to, 0.2f, 0f);
+        }
+        else if (up)
+        {
+            float rise = Mathf.Max(0f, to.y - from.y);
+            yield return MoveTo(from, to, upJumpTime * Mathf.Sqrt(Mathf.Max(1f, rise)) / speedScale, upJumpArc, true);
+        }
+        else if (onLadder_)
+        {
+            // Step onto the ladder top, slide straight down it, step off at the bottom
+            Vector3 onLadder = drop.ladder != null ? drop.ladder.transform.position + drop.ladder.Out * 0.35f : Vector3.Lerp(from, to, 0.5f);
+            Vector3 top = new Vector3(onLadder.x, from.y, onLadder.z);
+            Vector3 bottom = new Vector3(onLadder.x, to.y, onLadder.z);
+            yield return MoveTo(from, top, 0.15f, 0f);
+            yield return MoveTo(top, bottom, Mathf.Abs(top.y - bottom.y) / Mathf.Max(0.5f, ladderSlideSpeed), 0f);
+            yield return MoveTo(bottom, to, 0.15f, 0f);
+        }
+        else
+        {
+            float drop_ = Mathf.Max(0f, from.y - to.y);
+            float time = dropJumpTime * Mathf.Sqrt(Mathf.Max(1f, drop_)) / speedScale;
+            yield return MoveTo(from, to, time, dropJumpArc);
+        }
+
+        if (agent != null && agent.isActiveAndEnabled && agent.isOnOffMeshLink) { agent.CompleteOffMeshLink(); }
+        EndDropAnim();
+        dropRoutine = null;
+    }
+
+    // Moves the transform from a to b over time, with an optional jump arc (down: accelerating fall,
+    // rising: shoots up fast and slows into the top)
+    private System.Collections.IEnumerator MoveTo(Vector3 a, Vector3 b, float time, float arc, bool rising = false)
+    {
+        float t = 0f;
+        while (t < 1f)
+        {
+            t = time > 0.001f ? Mathf.Min(1f, t + Time.deltaTime / time) : 1f;
+            Vector3 p = Vector3.Lerp(a, b, t);
+            // hop up a little, then fall faster and faster (t squared)
+            if (arc > 0f && rising)
+            {
+                // up past the top, then settle onto it; horizontal motion waits a little so it clears the edge
+                float u = 1f - (1f - t) * (1f - t);
+                p.y = a.y + (b.y - a.y) * u + arc * 4f * t * (1f - t);
+                Vector3 flat = Vector3.Lerp(a, b, t * t);
+                p.x = flat.x; p.z = flat.z;
+            }
+            else if (arc > 0f) { p.y = a.y + (b.y - a.y) * t * t + arc * 4f * t * (1f - t); }
+            transform.position = p;
+            dropHeartbeat = Time.frameCount;
+            yield return null;
+        }
+    }
+
+    private void OnDisableDropLink()
+    {
+        if (dropRoutine == null) { return; }
+        StopCoroutine(dropRoutine);
+        dropRoutine = null;
+        EndDropAnim();
+        if (agent != null && agent.isActiveAndEnabled && agent.isOnOffMeshLink) { agent.CompleteOffMeshLink(); }
     }
 
     protected override void Start()
@@ -124,13 +418,23 @@ public class EnemyEntity : CharacterEntity
         {
             goreSprite_34HP.enabled = false;
             goreSprite_67HP.enabled = false;
+            FaceToCamera.KeepOnTop(goreSprite_67HP, 1);
+            FaceToCamera.KeepOnTop(goreSprite_34HP, 2);
         }
 
+        if (UsesStealth && StealthSettings.Load().stealthEnabled)
+        {
+            Stealth = gameObject.AddComponent<EnemyStealth>();
+            Stealth.Setup(this, agent);
+        }
+
+        StartCoop();
         base.Start();
     }
 
     protected override void Update()
     {
+        UpdateCoop(); // several players: whom to go for
         if (RoguelikeManager.IsDungeonReady && agent.enabled == false && !isEnableAgentOnStartOnce)
         {
             EnableAgent();
@@ -138,6 +442,17 @@ public class EnemyEntity : CharacterEntity
 
         HandleGoreSprite();
         CheckPlayerVision();
+        // The jump / climb coroutine was stopped from outside (e.g. StopAllCoroutines when executed on a ladder):
+        // without this the enemy would stay "on the link" forever, frozen on the climb pose
+        if (dropRoutine != null && Time.frameCount - dropHeartbeat > 2)
+        {
+            dropRoutine = null;
+            EndDropAnim();
+            if (agent != null && agent.isActiveAndEnabled && agent.isOnOffMeshLink) { agent.CompleteOffMeshLink(); }
+        }
+
+        UpdateDropLink();
+        if (IsTraversingLink) { currentKnockback = Vector3.zero; HoldStateBools(); } // no knockback mid-jump / on the ladder
         HandleKnockback();
 
         base.Update();
@@ -354,6 +669,7 @@ public class EnemyEntity : CharacterEntity
     private static bool IsObstacleUsable(Fracture f)
     {
         if (f == null || !f.isActiveAndEnabled || !f.isCanBeDamage || f.currentHealth <= 0f) { return false; }
+        if (f.GetComponent<HiddenPassageWall>() != null) { return false; } // secret walls are the player's to find
 
         // An open door isn't in the way
         DoorInteractable door = f.GetComponent<DoorInteractable>();
@@ -386,7 +702,16 @@ public class EnemyEntity : CharacterEntity
 
     protected void HandleGoreSprite()
     {
-        if(goreSprite_34HP == null || goreSprite_67HP == null) { return; }
+        if(goreSprite_34HP == null || goreSprite_67HP == null)
+        {
+            // no blood of his own (layers in the prefab, or drawn health versions): FaceToCamera lays it over him
+            if (faceToCamera != null && animationController_67HP == null)
+            {
+                float health = CharacterHealthComponent.CurrentHP / CharacterHealthComponent.MaxHP;
+                faceToCamera.BloodLevel = health <= 0.34f ? 2 : health <= 0.67f ? 1 : 0;
+            }
+            return;
+        }
 
         if (CharacterHealthComponent.CurrentHP <= CharacterHealthComponent.MaxHP * 0.34f)
         {
@@ -437,9 +762,10 @@ public class EnemyEntity : CharacterEntity
 
     protected void ApplyKnockback(float force)
     {
-        if (playerTransform != null)
+        Transform from = Attacker;
+        if (from != null)
         {
-            Vector3 pushDirection = (transform.position - playerTransform.position).normalized;
+            Vector3 pushDirection = (transform.position - from.position).normalized;
             pushDirection.y = 0;
             currentKnockback = pushDirection * force;
         }
@@ -447,6 +773,8 @@ public class EnemyEntity : CharacterEntity
 
     protected void CheckPlayerVision()
     {
+        if (Stealth != null) { Stealth.Tick(); return; } // sees, hears, patrols and searches
+
         if(playerTransform == null) { return; }
         if(isPlayerDetected) { return; }
 
@@ -483,6 +811,41 @@ public class EnemyEntity : CharacterEntity
         // isPlayerDetected = false; 
     }
 
+    /// <summary>It knows nothing yet and this position is close behind its back (Backstab Settings).</summary>
+    public virtual bool CanBeSneakAttacked(Vector3 from)
+    {
+        if (Stealth == null || isPlayerDetected || isDied || IsBeingExecuted || !IsIdle || IsTraversingLink) { return false; }
+        Vector3 to = from - transform.position;
+        if (Mathf.Abs(to.y) > 1.5f) { return false; }
+        to.y = 0f;
+        return to.magnitude <= backstabRange && Vector3.Angle(-transform.forward, to) <= backstabAngle;
+    }
+
+    /// <summary>A sneak attack on an enemy that is too tough for an execution: heavy damage, and it goes to its knees.</summary>
+    public virtual void TakeSneakHit(float weaponDamage)
+    {
+        StealthSettings s = StealthSettings.Load();
+        SpotPlayer();
+
+        Vector3 point = eyesTransform != null ? eyesTransform.position : transform.position + Vector3.up;
+        if (ObjectPoolingManager.instance != null) { ObjectPoolingManager.instance.SpawnObject("Blood", point); }
+        if (SoundManager.instance != null)
+        {
+            SoundManager.instance.SwordSound_Flesh(point);
+            SoundManager.instance.SwordSound_Execute(point);
+        }
+        if (Elite != null) { Elite.OnKicked(); } // a Warded elite's ward breaks, like after a kick
+        TakeDamage(Mathf.Max(weaponDamage * s.toughWeaponMultiplier, CharacterHealthComponent.MaxHP * s.toughDamageShare));
+        KnockDown(s.toughStagger);
+    }
+
+    /// <summary>How far it can look in this direction before a wall, up to <paramref name="distance"/>.</summary>
+    public float FreeView(Vector3 direction, float distance)
+    {
+        Vector3 from = eyesTransform != null ? eyesTransform.position : transform.position + Vector3.up;
+        return Physics.Raycast(from, direction, out RaycastHit hit, distance, obstacleLayer, QueryTriggerInteraction.Ignore) ? hit.distance : distance;
+    }
+
     /// <summary>
     /// Called by the player's attack script to check if this enemy can be backstabbed.
     /// </summary>
@@ -506,9 +869,49 @@ public class EnemyEntity : CharacterEntity
         return false;
     }
 
-    public void PlayerDetected()
+    public virtual void PlayerDetected()
     {
+        bool isNew = !isPlayerDetected;
         isPlayerDetected = true;
+        if (isNew && Stealth != null) { Stealth.OnDetected(); }
+    }
+
+    /// <summary>It noticed the player itself: the fight starts and its health bar shows.</summary>
+    public virtual void SpotPlayer()
+    {
+        if (isPlayerDetected) { return; }
+        if (slider_HP != null) { slider_HP.gameObject.SetActive(true); }
+        PlayerDetected();
+    }
+
+    /// <summary>
+    /// The player got away (e.g. through a loop tunnel): stop chasing and stand where it is until it spots them again.
+    /// False if it can't right now (mid-attack, stunned, an enemy that never gives up...): try again later.
+    /// </summary>
+    public virtual bool LoseTrail()
+    {
+        if (isDied || !isPlayerDetected) { return false; }
+        if (agent != null && agent.isActiveAndEnabled && agent.isOnOffMeshLink) { return false; }
+        if (!OnLostTrail()) { return false; }
+
+        isPlayerDetected = false;
+        ClearBlockingObstacle();
+        if (EnemyDirector.instance != null) { EnemyDirector.instance.ReleaseAttackPermission(this); }
+        if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh) { agent.ResetPath(); }
+        if (slider_HP != null) { slider_HP.gameObject.SetActive(false); }
+        if (Stealth != null) { Stealth.OnTrailLost(); } // searches the last place it saw the player
+        return true;
+    }
+
+    /// <summary>Back to the idle state when the trail is lost. False = busy (or never gives up).</summary>
+    protected virtual bool OnLostTrail() { return false; }
+
+    /// <summary>Clear line of sight from the eyes to a point (walls and breakables block it).</summary>
+    public bool CanSee(Vector3 point)
+    {
+        Vector3 from = eyesTransform != null ? eyesTransform.position : transform.position + Vector3.up;
+        Vector3 d = point - from;
+        return !Physics.Raycast(from, d, d.magnitude, obstacleLayer, QueryTriggerInteraction.Ignore);
     }
 
     public virtual void TakeSwordHit(bool isLeft, Vector3 hitPoint, float damageValue, bool isBlockable, bool isLeftHand, DamageImpactSound damageImpactSound)
@@ -528,6 +931,7 @@ public class EnemyEntity : CharacterEntity
 
     public virtual void TakeDamage(float damage)
     {
+        RememberHitter(); // co-op
         if (Elite != null) { damage *= Elite.IncomingDamageMultiplier; } // Warded elites
 
         // Any damage wakes a knocked-down enemy up
@@ -548,7 +952,7 @@ public class EnemyEntity : CharacterEntity
     private bool isKnockedDown;
 
     /// <summary>Keeps the enemy in its Kicked state for <paramref name="duration"/> seconds, or until it takes damage.</summary>
-    public void KnockDown(float duration)
+    public virtual void KnockDown(float duration)
     {
         if (CharacterHealthComponent.CurrentHP <= 0f || isStunned) { return; }
         if (OnKnockDown(duration)) { isKnockedDown = true; }
@@ -567,7 +971,7 @@ public class EnemyEntity : CharacterEntity
         if (!hasReportedKill)
         {
             hasReportedKill = true;
-            if (PlayerPerkManager.Instance != null) { PlayerPerkManager.Instance.OnEnemyKilled(false); }
+            if (!CoopEnemies.CreditKill(lastHitBy) && PlayerPerkManager.Instance != null) { PlayerPerkManager.Instance.OnEnemyKilled(false); }
         }
 
         DropCoins();
@@ -614,7 +1018,7 @@ public class EnemyEntity : CharacterEntity
     }
 
     /// <summary>Called when the kill was already reported to the perks (e.g. as an execution).</summary>
-    public void MarkKillReported()
+    public virtual void MarkKillReported()
     {
         hasReportedKill = true;
     }
@@ -624,7 +1028,7 @@ public class EnemyEntity : CharacterEntity
     {
         int coins = Random.Range(Mathf.Min(coinDropMin, coinDropMax), Mathf.Max(coinDropMin, coinDropMax) + 1);
         if (PlayerPerkManager.Instance != null) { coins = PlayerPerkManager.Instance.CalculateGoldDrop(coins); } // Greedy Raider
-        coins = Mathf.RoundToInt(coins * PlayerCurses.CoinDropMultiplier); // curses (e.g. Greedless)
+        coins = Mathf.RoundToInt(coins * PlayerCurses.CoinDropMultiplier * FloorRoutes.CoinMultiplier); // curses (e.g. Greedless), the route taken
         return coins;
     }
 
@@ -641,6 +1045,9 @@ public class EnemyEntity : CharacterEntity
         bool boss = this is EnemyBigKnight;
         bool tough = Elite != null || !canBeElite;
         CoinPickup.DropEmeralds(origin, MetaRun.RollEmeraldDrop(boss, tough));
+
+        // Treasure to sell at a shop (Regular / Gold / Rainbow): bosses and elites / Brutes roll better tables
+        TreasurePickup.DropFromEnemy(origin, boss, tough);
 
         int coins = RollCoinDrop();
         if (coins <= 0) { return; }

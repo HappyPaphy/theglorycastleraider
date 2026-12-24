@@ -23,8 +23,11 @@ public class BiomeAudioSettings : ScriptableObject
         [Header("Music")]
         public AudioClip music;
         [Range(0f, 1f)] public float musicVolume = 0.6f;
-        [Tooltip("Optional: plays instead of the music on this biome's last floor (the boss floor).")]
+        [Tooltip("Optional: the boss fight music on this biome's last floor. Starts when the fight starts (the gates drop) "
+               + "and fades back out when the boss dies.")]
         public AudioClip bossFloorMusic;
+        [Tooltip("Boss floor, before the fight: play the biome's normal music (on) or stay quiet (off).")]
+        public bool musicBeforeBossFight = true;
 
         [Header("Ambience (optional loop under the music)")]
         public AudioClip ambience;

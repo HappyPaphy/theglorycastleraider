@@ -76,7 +76,7 @@ public class QuickRadialMenu : MonoBehaviour
 
         isMenuActive = true;
         panel_RadialMenu.SetActive(true);
-        Time.timeScale = 0.15f;
+        Coop.SetTimeScale(0.15f);
 
         hoveredSliceIndex = -1;
         smoothedInput = Vector2.zero; // Reset momentum on open
@@ -91,7 +91,7 @@ public class QuickRadialMenu : MonoBehaviour
     {
         isMenuActive = false;
         panel_RadialMenu.SetActive(false);
-        Time.timeScale = 1f;
+        Coop.SetTimeScale(1f);
 
         // --- FIX: Clear the selection so background UI doesn't break ---
         EventSystem.current.SetSelectedGameObject(null);

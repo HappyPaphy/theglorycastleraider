@@ -127,7 +127,7 @@ public class PauseGame : MonoBehaviour
 
             PauseTheGame();
         }
-        else if((InputSchemeManager.instance.IsCancelPressed || InputSchemeManager.instance.IsPausePressed) && isPaused && !isReadingScroll)
+        else if((InputSchemeManager.instance.IsCancelPressed || InputSchemeManager.instance.IsPausePressed) && isPaused && !isReadingScroll && !SettingsMenuUI.IsOpen)
         {
             InputSchemeManager.instance.IsPausePressed = false;
             InputSchemeManager.instance.IsCancelPressed = false;
@@ -222,7 +222,7 @@ public class PauseGame : MonoBehaviour
         /*if(scrollMessagePanel != null)
             scrollMessagePanel.SetActive(true);*/
         isPaused = true;
-        Time.timeScale = 0f;
+        Coop.SetTimeScale(0f);
         MakePanelActive(pauseMenuPanel, true);
 
         canvasGroup_PausedMenu.blocksRaycasts = true;
@@ -271,7 +271,7 @@ public class PauseGame : MonoBehaviour
 
         EventSystem.current.SetSelectedGameObject(null);
         isPaused = false;
-        Time.timeScale = 1f;
+        Coop.SetTimeScale(1f);
         StartCoroutine(MakeCanvasGroupActive(false, canvasGroup_Setting));
 
         canvasGroup_PausedMenu.blocksRaycasts = false;
@@ -289,6 +289,13 @@ public class PauseGame : MonoBehaviour
 
     public void RestartScene()
     {
+        if (Coop.Online)
+        {
+            MakePanelActive(restartConfirmPanel, false);
+            ResumeTheGame();
+            CoopHud.Toast("No restart in co-op: the run ends for everybody together.");
+            return;
+        }
         StartCoroutine(MakeCanvasGroupActive(false, canvasGroup_Setting));
         MakePanelActive(pauseMenuPanel, false);
 
@@ -347,7 +354,7 @@ public class PauseGame : MonoBehaviour
                 break;
         }
 
-        Time.timeScale = 1f;
+        Coop.SetTimeScale(1f);
     }
 
     private void CanvasGroupActive(CanvasGroup canvas, bool isTrue)
@@ -414,10 +421,8 @@ public class PauseGame : MonoBehaviour
 
         if(button_Setting != null)
         {
-            button_Setting.onClick.AddListener(() => {
-                SettingManager.instance.isSettingActive = true;
-                StartCoroutine(MakeCanvasGroupActive(true, canvasGroup_Setting));
-            });
+            // The new Settings screen (prefab Resources/Settings/SettingsMenu); it closes itself with Cancel / Back
+            button_Setting.onClick.AddListener(() => SettingsMenuUI.Open(button_Setting));
         }
 
         button_ReturnFromSettingToPauseMenu.onClick.AddListener(() => {

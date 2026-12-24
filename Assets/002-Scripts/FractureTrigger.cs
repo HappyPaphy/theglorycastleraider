@@ -22,7 +22,7 @@ public class FractureTrigger : MonoBehaviour
     public void TriggerMaterialSound_Break()
     {
         // Called by Fracture.onFracture on every breakable prop, so it's the hook for Splinter Storm
-        if (PlayerPerkManager.Instance != null)
+        if (PlayerPerkManager.Instance != null && !CoopWorld.WasBrokenByOther(this))
         {
             PlayerPerkManager.Instance.OnFurnitureBroken(transform.position);
         }

@@ -1,57 +1,51 @@
-using NUnit.Framework;
 using UnityEngine;
 using System.Collections.Generic;
 
+/// <summary>
+/// Boss room: walking in starts the fight and drops the iron bar gates in the room's doorways (ChallengeGate,
+/// placed by DunGen as the doorways' connectors - same as Challenge Rooms). The bars rise again once the boss dies.
+/// The old breakable doors (Fracture) are no longer used; they're kept switched off.
+/// </summary>
 public class BossRoomTrigger : MonoBehaviour
 {
     [SerializeField] private EnemyEntity enemyBoss;
     [SerializeField] private List<GameObject> doorWays;
+    [Tooltip("Old breakable doors. No longer used: kept switched off (the bar gates lock the room now).")]
     [SerializeField] private List<Fracture> doors;
 
-    private bool isGetDoorsOnStartOnce = false;
+    private readonly List<ChallengeGate> gates = new List<ChallengeGate>();
     private bool isBossDiedOnce = false;
     private bool isRoomTriggered = false;
 
-    protected void OnEnable()
+    private void Start()
     {
-        if (RoguelikeManager.instance != null)
+        // Old doors stay off
+        if (doors != null)
         {
-            if (RoguelikeManager.IsDungeonReady)
-            {
-                GetDoors();
-            }
-            else
-            {
-                RoguelikeManager.OnDungeonReady += GetDoors;
-            }
+            foreach (Fracture d in doors) { if (d != null) { d.gameObject.SetActive(false); } }
         }
     }
 
-    private void OnDisable()
+    // The gates are DunGen connectors in this room's doorways, so find them once the dungeon is built
+    private void FindGates()
     {
-        if (RoguelikeManager.instance != null)
-            RoguelikeManager.OnDungeonReady -= GetDoors;
-    }
+        gates.Clear();
+        DunGen.Tile tile = GetComponentInParent<DunGen.Tile>();
+        Transform root = tile != null ? tile.transform : transform.root;
+        gates.AddRange(root.GetComponentsInChildren<ChallengeGate>(true));
 
-    private void GetDoors()
-    {
-        if (!isGetDoorsOnStartOnce)
+        // Connectors may be parented to the neighbouring room: also take gates sitting in this room's doorways
+        if (tile != null && tile.UsedDoorways != null)
         {
-            isGetDoorsOnStartOnce = true;
-
-            for (int i = 0; i < doors.Count; i++)
+            foreach (DunGen.Doorway d in tile.UsedDoorways)
             {
-                if (doors[i] == null) { break; }
-
-                if (doors[i].gameObject.activeInHierarchy)
+                if (d == null || !d.HasDoorPrefabInstance) { continue; }
+                ChallengeGate g = d.UsedDoorPrefabInstance.GetComponentInChildren<ChallengeGate>(true);
+                if (g != null && !gates.Contains(g)) { gates.Add(g); }
+                if (d.ConnectedDoorway != null && d.ConnectedDoorway.HasDoorPrefabInstance)
                 {
-                    doors[i].isCanBeDamage = false;
-                    doors[i].gameObject.SetActive(false);
-                }
-                else
-                {
-                    doors.Remove(doors[i]);
-                    continue;
+                    g = d.ConnectedDoorway.UsedDoorPrefabInstance.GetComponentInChildren<ChallengeGate>(true);
+                    if (g != null && !gates.Contains(g)) { gates.Add(g); }
                 }
             }
         }
@@ -59,39 +53,49 @@ public class BossRoomTrigger : MonoBehaviour
 
     private void Update()
     {
-        if (RoguelikeManager.IsDungeonReady && !isGetDoorsOnStartOnce)
-        {
-            GetDoors();
-        }
+        if (!isRoomTriggered || isBossDiedOnce || enemyBoss == null && !Coop.IsClient) { return; }
 
-        if (enemyBoss.CharacterHealthComponent.CurrentHP <= 0f && !isBossDiedOnce)
+        if (enemyBoss == null || enemyBoss.CharacterHealthComponent.CurrentHP <= 0f)
         {
             isBossDiedOnce = true;
-
-            for (int i = 0; i < doors.Count; i++)
-            {
-                doors[i].isCanBeDamage = true;
-                doors[i].TakeDamage(99999);
-            }
+            foreach (ChallengeGate g in gates) { if (g != null) { g.Open(); } }
+            BiomeAudioPlayer.BossFightEnded();
         }
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.CompareTag("Player"))
-        {
-            if (isRoomTriggered) { return; }
+        if (!other.CompareTag("Player") || isRoomTriggered || enemyBoss == null) { return; }
+        if (enemyBoss.CharacterHealthComponent.CurrentHP <= 0f) { return; }
 
-            if (enemyBoss != null)
-            {
-                foreach (Fracture door in doors)
-                {
-                    door.gameObject.SetActive(true);
-                }
+        StartFight();
+        CoopWorld.BossFightStarted(this);
+    }
 
-                enemyBoss.PlayerDetected();
-                isRoomTriggered = true;
-            }
-        }
+    // ---------- Co-op ----------
+
+    /// <summary>Another player walked in first.</summary>
+    public void StartedByOther()
+    {
+        if (!isRoomTriggered && enemyBoss != null && enemyBoss.CharacterHealthComponent.CurrentHP > 0f) { StartFight(); }
+    }
+
+    /// <summary>On the other PCs the boss is a puppet of the host's.</summary>
+    public void ReplaceBoss(EnemyEntity boss) { enemyBoss = boss; }
+
+    public static bool IsBossOf(EnemyEntity enemy, out BossRoomTrigger room)
+    {
+        foreach (BossRoomTrigger t in FindObjectsByType<BossRoomTrigger>(FindObjectsInactive.Include, FindObjectsSortMode.None)) { if (t.enemyBoss == enemy) { room = t; return true; } }
+        room = null;
+        return false;
+    }
+
+    private void StartFight()
+    {
+        isRoomTriggered = true;
+        FindGates();
+        foreach (ChallengeGate g in gates) { CoopWorld.Shut(g, this); }
+        enemyBoss.PlayerDetected();
+        BiomeAudioPlayer.BossFightStarted(); // the boss music starts with the fight, not when the floor loads
     }
 }

@@ -13,6 +13,15 @@ public class BiomeAudioPlayer : MonoBehaviour
     private AudioSource musicA, musicB, ambienceA, ambienceB;
     private bool musicOnA = true, ambienceOnA = true;
     private Coroutine musicFade, ambienceFade;
+    private BiomeAudioSettings currentSettings;
+    private BiomeAudioSettings.Biome currentBiome;
+    private bool bossFightPlaying;
+
+    /// <summary>The boss fight started: switch to the boss music (BossRoomTrigger).</summary>
+    public static void BossFightStarted() { if (instance != null) { instance.SetBossMusic(true); } }
+
+    /// <summary>The boss died: back to the floor's normal music.</summary>
+    public static void BossFightEnded() { if (instance != null) { instance.SetBossMusic(false); } }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Hook()
@@ -58,12 +67,16 @@ public class BiomeAudioPlayer : MonoBehaviour
     private void Play(BiomeAudioSettings settings, int floor)
     {
         BiomeAudioSettings.Biome biome = settings.ForFloor(floor);
+        currentSettings = settings;
+        currentBiome = biome;
+        bossFightPlaying = false;
         AudioClip music = null, ambience = null;
         float musicVolume = 0f, ambienceVolume = 0f;
         if (biome != null)
         {
+            // Boss floor: the boss music waits for the fight (BossFightStarted)
             bool bossFloor = floor == biome.toFloor && biome.bossFloorMusic != null;
-            music = bossFloor ? biome.bossFloorMusic : biome.music;
+            music = bossFloor && !biome.musicBeforeBossFight ? null : biome.music;
             musicVolume = biome.musicVolume;
             ambience = biome.ambience;
             ambienceVolume = biome.ambienceVolume;
@@ -71,6 +84,14 @@ public class BiomeAudioPlayer : MonoBehaviour
 
         Crossfade(ref musicA, ref musicB, ref musicOnA, ref musicFade, music, musicVolume, settings.crossfadeTime);
         Crossfade(ref ambienceA, ref ambienceB, ref ambienceOnA, ref ambienceFade, ambience, ambienceVolume, settings.crossfadeTime);
+    }
+
+    private void SetBossMusic(bool on)
+    {
+        if (currentSettings == null || currentBiome == null || currentBiome.bossFloorMusic == null || bossFightPlaying == on) { return; }
+        bossFightPlaying = on;
+        AudioClip clip = on ? currentBiome.bossFloorMusic : currentBiome.music;
+        Crossfade(ref musicA, ref musicB, ref musicOnA, ref musicFade, clip, currentBiome.musicVolume, on ? Mathf.Min(1f, currentSettings.crossfadeTime) : currentSettings.crossfadeTime);
     }
 
     private void Crossfade(ref AudioSource a, ref AudioSource b, ref bool onA, ref Coroutine running, AudioClip clip, float volume, float time)

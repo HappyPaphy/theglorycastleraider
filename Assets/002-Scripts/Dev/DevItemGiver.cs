@@ -3,11 +3,13 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Cheat panel (F6), four tabs:
+/// Cheat panel (F6), six tabs:
 ///   Give Item  - every item / weapon, received like a normal pickup (stacking, auto-equip, pickup popup)
 ///   Add Perk   - every perk card; adds it to a free slot (unlocking one if needed) or sets the owned perk's level
 ///   Add Coin   - coins and treasure keys
+///   Treasure   - every named treasure and gem (or a random one of a tier, like a drop), put in the treasure bag
 ///   Skip Level - jump to any floor (same as F8/F9)
+///   Emeralds   - meta progression
 /// The game pauses while it's open. Available in the Editor and in every build, like the floor skipper.
 /// Lists come from Resources/Dev/DevItemCatalog (kept up to date by the editor).
 /// </summary>
@@ -18,9 +20,10 @@ public class DevItemGiver : MonoBehaviour
     /// <summary>True while the panel is open (player input and cursor locking stop, like other menus).</summary>
     public static bool IsOpen => instance != null && instance.open;
 
-    private enum Tab { Items, Perks, Coins, Floors, Emeralds }
-    private static readonly string[] TabNames = { "Give Item", "Add Perk", "Add Coin", "Skip Level", "Emeralds" };
+    private enum Tab { Items, Perks, Coins, Treasure, Floors, Emeralds }
+    private static readonly string[] TabNames = { "Give Item", "Add Perk", "Add Coin", "Treasure", "Skip Level", "Emeralds" };
     private static readonly string[] ItemFilters = { "All", "Weapons", "Consumables", "Rings", "Spells" };
+    private static readonly string[] TreasureFilters = { "All", "Treasure", "Gems" };
 
     private bool open;
     private Tab tab = Tab.Items;
@@ -29,10 +32,11 @@ public class DevItemGiver : MonoBehaviour
     private string search = "";
     private int amount = 1;
     private int itemFilter;
+    private int treasureFilter;
     private string message = "";
     private float messageUntil;
 
-    private GUIStyle rowLabel, header, small, current;
+    private GUIStyle rowLabel, header, small, current, tierLabel;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Create()
@@ -74,21 +78,31 @@ public class DevItemGiver : MonoBehaviour
     {
         open = true;
         savedTimeScale = Time.timeScale;
-        Time.timeScale = 0f;
+        Coop.SetTimeScale(0f);
         message = "";
+        RefreshInput();
     }
 
     private void Close()
     {
         open = false;
-        Time.timeScale = savedTimeScale > 0f ? savedTimeScale : 1f;
+        Coop.SetTimeScale(savedTimeScale > 0f ? savedTimeScale : 1f);
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;
+        RefreshInput();
+    }
+
+    // Tell the input manager a menu opened / closed, like the other menus do. Without it, anything that rechecked
+    // the input while the panel was open (giving an item, a perk, the loadout key...) left the player's controls
+    // switched off after closing.
+    private static void RefreshInput()
+    {
+        if (InputSchemeManager.instance != null) { InputSchemeManager.instance.OnInputActiveChange?.Invoke(); }
     }
 
     private void OnDestroy()
     {
-        if (instance == this && open) { Time.timeScale = 1f; }
+        if (instance == this && open) { Coop.SetTimeScale(1f); }
     }
 
     // =========================================================
@@ -147,6 +161,34 @@ public class DevItemGiver : MonoBehaviour
         Say($"+{amount} {type} key{(amount > 1 ? "s" : "")}");
     }
 
+    // Named treasure or a gem, into the bag as if picked up (the treasure HUD counts it)
+    private void GiveTreasure(TreasureItem item, int count)
+    {
+        if (item == null) { return; }
+        TreasureBag.Add(item, count);
+        Say($"+{count} {item.DisplayName}   (carrying {TreasureBag.Count(item)})");
+    }
+
+    // A random item of the tier, like a drop (gems included)
+    private void GiveTreasure(TreasureSettings s, TreasureTier tier, int count)
+    {
+        TreasureBag.Add(tier, count);
+        Say($"+{count} random {s.Get(tier).displayName}");
+    }
+
+    // One (or the amount) of every gem, or of every treasure that isn't a gem
+    private void GiveEach(TreasureSettings s, bool gems, int count)
+    {
+        int kinds = 0;
+        foreach (TreasureItem item in s.items)
+        {
+            if (item == null || item.gem != gems) { continue; }
+            TreasureBag.Add(item, count);
+            kinds++;
+        }
+        Say($"+{count} of each {(gems ? "gem" : "treasure")} ({kinds} kinds)");
+    }
+
     private void GoToFloor(int floor)
     {
         RoguelikeManager manager = RoguelikeManager.instance;
@@ -201,6 +243,7 @@ public class DevItemGiver : MonoBehaviour
             case Tab.Items: DrawItems(); break;
             case Tab.Perks: DrawPerks(); break;
             case Tab.Coins: DrawCoins(); break;
+            case Tab.Treasure: DrawTreasure(); break;
             case Tab.Floors: DrawFloors(); break;
             case Tab.Emeralds: DrawEmeralds(); break;
         }
@@ -313,6 +356,69 @@ public class DevItemGiver : MonoBehaviour
         GUILayout.EndHorizontal();
     }
 
+    // ---------- Treasure ----------
+    private void DrawTreasure()
+    {
+        TreasureSettings s = TreasureSettings.Load();
+        if (s == null) { GUILayout.Label("No treasure settings found (Resources/Treasure/TreasureSettings).", rowLabel); return; }
+
+        GUILayout.Label($"Carrying {TreasureBag.TotalCount} treasure, sells for {TreasureBag.TotalValue} coins", rowLabel);
+        GUILayout.Space(4f);
+        GUILayout.BeginHorizontal();
+        GUILayout.Label("Search", small, GUILayout.Width(60f));
+        search = GUILayout.TextField(search, GUILayout.Width(240f), GUILayout.Height(28f));
+        GUILayout.Space(16f);
+        DrawAmount();
+        GUILayout.EndHorizontal();
+        GUILayout.Space(6f);
+
+        GUILayout.Label("Random, like a drop", small);
+        GUILayout.BeginHorizontal();
+        foreach (TreasureTier tier in TreasureSettings.AllTiers)
+        {
+            if (GUILayout.Button($"{s.Get(tier).displayName}  x{amount}", GUILayout.Height(40f))) { GiveTreasure(s, tier, amount); }
+        }
+        GUILayout.EndHorizontal();
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button(amount > 1 ? $"{amount} of each gem" : "One of each gem", GUILayout.Height(40f))) { GiveEach(s, true, amount); }
+        if (GUILayout.Button(amount > 1 ? $"{amount} of each treasure" : "One of each treasure", GUILayout.Height(40f))) { GiveEach(s, false, amount); }
+        GUILayout.EndHorizontal();
+        GUILayout.Space(6f);
+
+        treasureFilter = GUILayout.Toolbar(treasureFilter, TreasureFilters, GUILayout.Height(30f));
+        GUILayout.Space(6f);
+
+        string q = search.Trim().ToLowerInvariant();
+        scroll = GUILayout.BeginScrollView(scroll, GUILayout.ExpandHeight(true));
+        foreach (TreasureItem item in SortedTreasure(s))
+        {
+            if (q.Length > 0 && !item.DisplayName.ToLowerInvariant().Contains(q)) { continue; }
+            if ((treasureFilter == 1 && item.gem) || (treasureFilter == 2 && !item.gem)) { continue; }
+
+            TreasureSettings.Tier tier = s.Get(item.tier);
+            string kind = item.gem ? "Gem" : item.SocketCount > 0 ? $"{item.SocketCount} gem socket{(item.SocketCount > 1 ? "s" : "")}" : "Treasure";
+            GUILayout.BeginHorizontal(GUILayout.Height(52f));
+            DrawIcon(item.icon);
+            GUILayout.BeginVertical();
+            tierLabel.normal.textColor = tier.color;
+            GUILayout.Label(item.DisplayName, tierLabel);
+            GUILayout.Label($"{tier.displayName}  -  {kind}  -  sells for {item.sellValue}   (have {TreasureBag.Count(item)})", small);
+            GUILayout.EndVertical();
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button(amount > 1 ? $"Give x{amount}" : "Give", GUILayout.Width(110f), GUILayout.Height(40f))) { GiveTreasure(item, amount); }
+            GUILayout.EndHorizontal();
+        }
+        GUILayout.EndScrollView();
+    }
+
+    // Treasure first (best tier, then priciest), then the gems the same way
+    private static List<TreasureItem> SortedTreasure(TreasureSettings s)
+    {
+        var list = s.items.FindAll(i => i != null);
+        list.Sort((a, b) => a.gem != b.gem ? a.gem.CompareTo(b.gem) : a.tier != b.tier ? b.tier.CompareTo(a.tier) : b.sellValue.CompareTo(a.sellValue));
+        return list;
+    }
+
     // ---------- Skip Level ----------
     private void DrawFloors()
     {
@@ -375,9 +481,9 @@ public class DevItemGiver : MonoBehaviour
 
         GUILayout.Space(14f);
         GUILayout.Label("Camp unlocks:", small);
-        foreach (MetaUnlocks.Unlock u in MetaUnlocks.All)
+        foreach (CampUnlock u in MetaUnlocks.All)
         {
-            GUILayout.Label($"  {u.name}: Lv {MetaProgress.GetLevel(u.id)} / {u.MaxLevel}", small);
+            GUILayout.Label($"  {u.DisplayName}: Lv {MetaProgress.GetLevel(u.id)} / {u.MaxLevel}", small);
         }
     }
 
@@ -481,6 +587,7 @@ public class DevItemGiver : MonoBehaviour
         if (rowLabel != null) { return; }
         rowLabel = new GUIStyle(GUI.skin.label) { fontSize = 20, normal = { textColor = Color.white } };
         current = new GUIStyle(rowLabel) { normal = { textColor = new Color(0.6f, 1f, 0.6f) } };
+        tierLabel = new GUIStyle(rowLabel);
         header = new GUIStyle(GUI.skin.label) { fontSize = 28, fontStyle = FontStyle.Bold, normal = { textColor = new Color(1f, 0.85f, 0.5f) } };
         small = new GUIStyle(GUI.skin.label) { fontSize = 16, normal = { textColor = new Color(0.8f, 0.8f, 0.8f) } };
         GUI.skin.button.fontSize = 18;

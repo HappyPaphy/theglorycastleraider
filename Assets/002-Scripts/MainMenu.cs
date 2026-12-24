@@ -105,6 +105,7 @@ public class MainMenu : MonoBehaviour
     private void Awake()
     {
         instance = this;
+        AddCoopButton();
 
         SetUpUIs();
         SetUpButton();
@@ -165,15 +166,48 @@ public class MainMenu : MonoBehaviour
         }
     }
 
-    // Renames a button's label (and stops a localization component from switching it back)
-    private static void SetButtonLabel(Button button, string text)
+    // The Extras button was left "locked" in the menu prefab (not interactable, faded background, its hover
+    // script off): make it look and work like the Start button
+    // A "Co-op" button on the Start page: a copy of the button above it, one step lower (the back button moves down)
+    private void AddCoopButton()
     {
-        foreach (Component c in button.GetComponentsInChildren<Component>(true))
+        if (button_RoguelikeDemoScene == null || button_TutorialScene == null || button_BackToMainMenu_StartGame == null) { return; }
+        var above = (RectTransform)button_RoguelikeDemoScene.transform;
+        var back = (RectTransform)button_BackToMainMenu_StartGame.transform;
+        float step = ((RectTransform)button_TutorialScene.transform).anchoredPosition.y - above.anchoredPosition.y;
+
+        Button coop = Instantiate(button_RoguelikeDemoScene, above.parent);
+        coop.name = "Button (Co-op)";
+        coop.transform.SetSiblingIndex(above.GetSiblingIndex() + 1);
+        ((RectTransform)coop.transform).anchoredPosition = above.anchoredPosition - new Vector2(0f, step);
+        if (back.anchoredPosition.y > above.anchoredPosition.y - step * 1.5f) { back.anchoredPosition -= new Vector2(0f, step); }
+        foreach (var translated in coop.GetComponentsInChildren<UnityEngine.Localization.Components.LocalizeStringEvent>(true)) { DestroyImmediate(translated); }
+        TMP_Text label = coop.GetComponentInChildren<TMP_Text>(true);
+        if (label != null) { label.text = "Co-op"; }
+        coop.onClick = new Button.ButtonClickedEvent();
+        coop.onClick.AddListener(() => CoopMenuUI.Open(coop));
+
+        MenuElement like = menuElement_Start.Find(m => m.rectMenuElement == above) ?? menuElement_Start[0];
+        menuElement_Start.Add(new MenuElement { rectMenuElement = (RectTransform)coop.transform, rectTransform_Show = like.rectTransform_Show, rectTransform_Hide = like.rectTransform_Hide });
+    }
+
+    private void UnlockLikeStartButton(Button button)
+    {
+        button.interactable = true;
+        if (button_Start == null) { return; }
+
+        Graphic startGraphic = button_Start.targetGraphic != null ? button_Start.targetGraphic : button_Start.GetComponent<Graphic>();
+        Graphic graphic = button.targetGraphic != null ? button.targetGraphic : button.GetComponent<Graphic>();
+        if (startGraphic != null && graphic != null) { graphic.color = startGraphic.color; }
+        button.colors = button_Start.colors;
+
+        // Same scripts switched on as on Start (e.g. its hover effect)
+        foreach (Behaviour b in button.GetComponents<Behaviour>())
         {
-            if (c is Behaviour b && c.GetType().Name.Contains("Localize")) { b.enabled = false; }
+            if (b == null || b.enabled || b is Button) { continue; }
+            Behaviour onStart = button_Start.GetComponent(b.GetType()) as Behaviour;
+            if (onStart != null && onStart.enabled) { b.enabled = true; }
         }
-        foreach (TMPro.TMP_Text t in button.GetComponentsInChildren<TMPro.TMP_Text>(true)) { t.text = text; }
-        foreach (UnityEngine.UI.Text t in button.GetComponentsInChildren<UnityEngine.UI.Text>(true)) { t.text = text; }
     }
 
     public void CreditToMainMenu()
@@ -189,11 +223,6 @@ public class MainMenu : MonoBehaviour
         // The Extras button (previously unused) opens the Camp: spend Emeralds on permanent unlocks
         if (button_Extras != null)
         {
-            // It was switched off with a padlock in the menu prefab: show it, without the lock
-            button_Extras.gameObject.SetActive(true);
-            Transform padlock = button_Extras.transform.Find("Lock");
-            if (padlock != null) { padlock.gameObject.SetActive(false); }
-            SetButtonLabel(button_Extras, "Camp");
             button_Extras.onClick.AddListener(() => CampMenuUI.Open(button_Extras));
         }
 
@@ -223,16 +252,11 @@ public class MainMenu : MonoBehaviour
             StartCoroutine(SetMenuElementActive(menuElement_Quit, true, 0.375f, MainmenuState.Quit));
         });
 
-        button_Setting.onClick.AddListener(() => {
-
-            SettingManager.instance.isSettingActive = true;
-
-            StartCoroutine(SetCanvasGroupActive(canvasGroup_Setting, 0.45f));
-            StartCoroutine(SetMenuElementActive(menuElement_MainMenu, false));
-            StartCoroutine(SetMenuElementActive(menuElement_Characters, false));
-            StartCoroutine(SetMenuElementActive(menuElement_GamePanel, false));
-            StartCoroutine(SetMenuElementActive(menuElement_Setting, true, 0.375f, MainmenuState.Setting));
-        });
+        // Settings: the new Settings screen (prefab Resources/Settings/SettingsMenu) on top of the main menu.
+        // The button was switched off in the menu prefab: show it like the other buttons.
+        button_Setting.gameObject.SetActive(true);
+        UnlockLikeStartButton(button_Setting);
+        button_Setting.onClick.AddListener(() => SettingsMenuUI.Open(button_Setting));
 
         button_CancelExit.onClick.AddListener(() => {
             StartCoroutine(SetCanvasGroupActive(canvasGroup_MainMenu, 0.525f));

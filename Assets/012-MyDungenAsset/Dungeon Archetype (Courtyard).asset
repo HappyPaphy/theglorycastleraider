@@ -15,8 +15,9 @@ MonoBehaviour:
   StraightenChance: 0
   TileSets:
   - {fileID: 11400000, guid: 7d16506d05dcc404abf1af6c74639566, type: 2}
-  BranchStartTileSets: []
-  BranchStartType: 0
+  BranchStartTileSets:
+  - {fileID: 11400000, guid: 4c6b6ed408bcdec449b97ed70d2947e7, type: 2}
+  BranchStartType: 1
   BranchCapTileSets:
   - {fileID: 11400000, guid: 78991e6c39efad546a55ff16e3e05fb3, type: 2}
   BranchCapType: 0
@@ -24,8 +25,8 @@ MonoBehaviour:
     Min: 1
     Max: 3
   BranchCount:
-    Min: 4
-    Max: 5
+    Min: 5
+    Max: 6
   StraighteningSettings:
     OverrideStraightenChance: 0
     StraightenChance: 0

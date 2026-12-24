@@ -2959,7 +2959,7 @@ MonoBehaviour:
     m_Extent: {x: 2.000001, y: 1.3281535, z: 1.9999999}
   Entrances: []
   Exits: []
-  OverrideConnectionChance: 0
+  OverrideConnectionChance: 1
   ConnectionChance: 0
   Tags:
     Tags: []
@@ -3023,6 +3023,8 @@ MonoBehaviour:
   structureRoot: {fileID: 5015332687599050932}
   tile: {fileID: 2889368470421274785}
   isThisTileStart: 1
+  viewDistance: 80
+  openSky: 0
 --- !u!1001 &165933809427341507
 PrefabInstance:
   m_ObjectHideFlags: 0

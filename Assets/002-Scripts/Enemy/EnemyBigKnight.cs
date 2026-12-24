@@ -128,6 +128,11 @@ public class EnemyBigKnight : EnemyEntity
         ChooseAnimation();
         HandleState();
         HandleBalance();
+        if (currentState == EnemyBigKnightState.BlockLeft || currentState == EnemyBigKnightState.BlockRight ||
+            currentState == EnemyBigKnightState.DamageLeft || currentState == EnemyBigKnightState.DamageRight)
+        {
+            anim.speed = 1f; // block / hit animations always play at normal speed (not the run speed)
+        }
         HandleTired();
         HandleExecute();
         base.Update();
@@ -258,9 +263,9 @@ public class EnemyBigKnight : EnemyEntity
                 SafeStopAgent(false);
                 isPreAttackOnce = false;
 
-                if (PlayerController.instance != null)
+                if (playerTransform != null)
                 {
-                    Transform target = PlayerController.instance.transform;
+                    Transform target = playerTransform;
                     SafeSetDesitinationAgent(target.position);
 
                     // Door/furniture in the way: smash through it with the normal combo
@@ -360,6 +365,7 @@ public class EnemyBigKnight : EnemyEntity
         transform.position = groundPos;
 
         PlayerController.instance.cameraBob.TriggerShake(0.6f, 0.1f);
+        CoopFx.Shake(transform.position, 0.6f, 0.1f, 40f);
         SoundManager.instance.WoodenSound_Break(PlayerController.instance.transform.position);
 
         // Play heavy landing effect
@@ -381,7 +387,7 @@ public class EnemyBigKnight : EnemyEntity
 
     private void CheckAttackVision()
     {
-        if (isDied || playerTransform == null || PlayerController.instance.CharacterHealthComponent.CurrentHP <= 0) return;
+        if (isDied || playerTransform == null || TargetIsDown) return;
 
         bool playerInReach = PhysicsQuery.Any(transform.position, preAttackRadius, playerLayer);
         if (playerInReach)
@@ -420,12 +426,12 @@ public class EnemyBigKnight : EnemyEntity
 
             // Damage Hitbox
             Vector3 startPos = sprRndr.gameObject.transform.position;
-            Vector3 endPos = startPos + (sprRndr.gameObject.transform.forward * attackRange);
+            Vector3 endPos = startPos + (SwingDirection(sprRndr.transform) * attackRange);
             Collider[] hitPlayers = Physics.OverlapCapsule(startPos, endPos, attackRadius, playerLayer);
 
             if (hitPlayers.Length > 0)
             {
-                hitPlayers[0].GetComponent<PlayerController>().TakeSwordHit(this);
+                Players.Strike(hitPlayers, this);
             }
             else
             {
@@ -473,12 +479,13 @@ public class EnemyBigKnight : EnemyEntity
             if (playerTransform != null && Vector3.Distance(transform.position, playerTransform.position) <= kickTriggerRange)
             {
                 SoundManager.instance.KickSound_Human(transform.position);
-                PlayerController.instance.TakeSwordHit(this);
+                Players.Strike(playerTransform, this);
 
                 // Push Player backwards
                 Vector3 pushDir = playerTransform.position - transform.position;
                 pushDir.y = 0;
-                StartCoroutine(PushPlayer(pushDir.normalized, kickKnockbackPower, 0.25f));
+                if (Players.IsLocal(playerTransform)) { StartCoroutine(PushPlayer(pushDir.normalized, kickKnockbackPower, 0.25f)); }
+                else { Players.Shove(playerTransform, this, pushDir.normalized * (kickKnockbackPower * 0.6f)); } // co-op: about as far
             }
             else
             {
@@ -592,7 +599,7 @@ public class EnemyBigKnight : EnemyEntity
 
         SafeStopAgent(true);
 
-        float force = manualKnockback >= 0 ? manualKnockback : (isLeftHand ? PlayerWeaponManager.instance.leftHandWeapon.damageKnockbackForce : PlayerWeaponManager.instance.rightHandWeapon.damageKnockbackForce);
+        float force = manualKnockback >= 0 ? manualKnockback : (CoopEnemies.WeaponKnockback(isLeftHand));
         ApplyKnockback(force / 5);
         TakeDamage(damageValue);
     }
@@ -601,7 +608,7 @@ public class EnemyBigKnight : EnemyEntity
     {
         if (isStunned) return;
 
-        currentState = isLeft ? EnemyBigKnightState.BlockLeft : EnemyBigKnightState.BlockRight;
+        { var blockState = isLeft ? EnemyBigKnightState.BlockLeft : EnemyBigKnightState.BlockRight; bool sameSide = blockState == currentState; currentState = blockState; if (sameSide) { ReplayHitAnimation(anim); } } // same side again: replay the block from its 1st frame
         stateTimer = blockDuration;
 
         if (ObjectPoolingManager.instance != null) ObjectPoolingManager.instance.SpawnObject("Spark", eyesTransform.position);
@@ -615,7 +622,7 @@ public class EnemyBigKnight : EnemyEntity
     {
         SoundManager.instance.BigKnightSound_Tired(sprRndr.transform.position, true);
 
-        ApplyKnockback(isLeftHand ? PlayerWeaponManager.instance.leftHandWeapon.damageKnockbackForce : PlayerWeaponManager.instance.rightHandWeapon.damageKnockbackForce);
+        ApplyKnockback(CoopEnemies.WeaponKnockback(isLeftHand));
 
         // Boss Mechanic: Only tired if player successfully parries the 3rd final hit
         if (currentState != EnemyBigKnightState.Kick)
@@ -748,6 +755,9 @@ public class EnemyBigKnight : EnemyEntity
     };
 
     private int lastStateHash;
+
+    // After a jump / ladder climb: put the current state's animation back (see EnemyEntity.OnDropLinkFinished)
+    protected override void OnDropLinkFinished() => ReassertStateBool(lastStateHash, anim);
 
     private void ChooseAnimation()
     {

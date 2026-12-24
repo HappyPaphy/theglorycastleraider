@@ -71,6 +71,7 @@ public class ObjectPoolingManager : MonoBehaviour
             Debug.LogWarning($"Pool with name {poolName} doesn't exist.");
             return null;
         }
+        CoopFx.Effect(poolName, position); // the other players see it too
 
         // If the pool is empty (too many effects on screen), expand it automatically
         if (poolDictionary[poolName].Count == 0)

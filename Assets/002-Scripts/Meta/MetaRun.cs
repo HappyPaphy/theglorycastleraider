@@ -84,6 +84,12 @@ public static class MetaRun
         return Boosted(amount);
     }
 
+    /// <summary>Emeralds in a secret cache (Emerald Hunter included).</summary>
+    public static int RollSecretEmeralds()
+    {
+        return Boosted(Random.Range(S.secretCacheEmeraldsMin, S.secretCacheEmeraldsMax + 1));
+    }
+
     /// <summary>Emerald pickups collected (CoinPickup in Emerald mode).</summary>
     public static void CollectEmeralds(int amount)
     {
@@ -134,39 +140,50 @@ public static class MetaRun
         if (player == null) { return; }
         boostsApplied = true;
 
-        // Vitality: +max HP (rings add on top of this the usual way)
-        int vit = MetaProgress.GetLevel(MetaUnlocks.Vitality.id);
-        if (vit > 0)
+        // Camp boosts (Camp Unlock assets in the Camp Catalog; values add up per effect)
+
+        // Max HP (rings add on top of this the usual way)
+        float bonus = MetaUnlocks.Total(CampUnlock.Effect.MaxHP);
+        if (bonus > 0f)
         {
-            float bonus = vit * S.hpPerVitalityLevel;
             HealthComponent hp = player.CharacterHealthComponent;
             hp.SetMaxHP(hp.MaxHP + bonus);
             hp.Heal(bonus);
         }
 
-        // Coin Purse
-        int purse = MetaProgress.GetLevel(MetaUnlocks.Purse.id);
-        if (purse > 0 && player.coinWallet != null) { player.coinWallet.AddCoins(purse * S.coinsPerPurseLevel); }
+        // Starting coins
+        int coins = MetaUnlocks.Count(CampUnlock.Effect.StartCoins);
+        if (coins > 0 && player.coinWallet != null) { player.coinWallet.AddCoins(coins); }
 
-        // Packed Satchel: real potions, given like a pickup (stacking / auto-equip)
-        int satchel = MetaProgress.GetLevel(MetaUnlocks.Satchel.id);
-        if (satchel > 0 && S.startingPotion != null && InventoryManager.instance != null)
+        // Starting items: real items, given like a pickup (stacking / auto-equip)
+        if (InventoryManager.instance != null)
         {
-            for (int i = 0; i < satchel; i++)
+            foreach (CampUnlock u in MetaUnlocks.All)
             {
-                Item potion = Object.Instantiate(S.startingPotion, player.transform.position, Quaternion.identity);
-                if (!potion.GiveToPlayer()) { Object.Destroy(potion.gameObject); }
+                if (u.effect != CampUnlock.Effect.StartItem || u.item == null) { continue; }
+                int count = MetaProgress.GetLevel(u.id) * Mathf.Max(1, Mathf.RoundToInt(u.valuePerLevel));
+                for (int i = 0; i < count; i++)
+                {
+                    Item given = Object.Instantiate(u.item, player.transform.position, Quaternion.identity);
+                    if (!given.GiveToPlayer()) { Object.Destroy(given.gameObject); }
+                }
             }
         }
 
-        // Extra Perk Slot
-        if (MetaProgress.GetLevel(MetaUnlocks.PerkSlot.id) > 0)
+        // Extra perk slots
+        int slots = MetaUnlocks.Count(CampUnlock.Effect.ExtraPerkSlot);
+        PerkSelectionManager perks = PerkSelectionManager.instance;
+        if (slots > 0 && perks != null && perks.Inventory != null)
         {
-            PerkSelectionManager perks = PerkSelectionManager.instance;
-            if (perks != null && perks.Inventory != null && perks.Inventory.UnlockNextSlot()) { perks.NotifyChanged(); }
+            bool any = false;
+            for (int i = 0; i < slots; i++) { any |= perks.Inventory.UnlockNextSlot(); }
+            if (any) { perks.NotifyChanged(); }
         }
 
-        // Spare Totem
-        if (MetaProgress.GetLevel(MetaUnlocks.Totem.id) > 0 && PlayerUpgrades.Instance != null) { PlayerUpgrades.Instance.AddReviveTotem(); }
+        // Revive totems
+        if (PlayerUpgrades.Instance != null)
+        {
+            for (int i = MetaUnlocks.Count(CampUnlock.Effect.ReviveTotem); i > 0; i--) { PlayerUpgrades.Instance.AddReviveTotem(); }
+        }
     }
 }

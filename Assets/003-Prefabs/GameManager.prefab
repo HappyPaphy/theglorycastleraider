@@ -60,6 +60,30 @@ MonoBehaviour:
   vignetteIntensity: 1
   defaultVignetteIntensity: 0
   recoverySpeed: 0.8
+  flashVignetteSmoothness: 1
+  flashScreenTint: 0.35
+  colorVignette_Riposte: {r: 0.2, g: 0.55, b: 1, a: 1}
+  riposteVignetteIntensity: 0.55
+  riposteHoldDuration: 0.5
+  swordTimeColorFilter: {r: 0.35, g: 0.55, b: 1, a: 1}
+  swordTimeSaturation: -45
+  swordTimeVignette: 0.5
+  swordTimeVignetteColor: {r: 0.15, g: 0.4, b: 1, a: 1}
+  swordTimeFadeIn: 0.06
+  swordTimeFadeOut: 0.25
+  exhaustedThreshold: 0.25
+  exhaustedSaturation: -90
+  exhaustedColorFilter: {r: 0.82, g: 0.82, b: 0.82, a: 1}
+  exhaustedFadeIn: 0.25
+  exhaustedFadeOut: 0.6
+  lowHealthThreshold: 0.35
+  lowHealthColor: {r: 0.32156864, g: 0, b: 0, a: 1}
+  lowHealthVignette: 1
+  lowHealthPulse: 1
+  lowHealthBeatSlow: 5
+  lowHealthBeatFast: 10
+  lowHealthTint: 1
+  lowHealthFade: 25
 --- !u!114 &6208284861752380741
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -116,6 +140,15 @@ MonoBehaviour:
     m_Type: 0
     m_ExpectedControlType: 
     m_Id: ae7317e2-b374-4cf3-a0ab-77a56ba3e758
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings: []
+    m_Flags: 0
+  input_InteractDoor:
+    m_Name: Input_Interact Door
+    m_Type: 0
+    m_ExpectedControlType: 
+    m_Id: f896c3d7-7925-4690-87eb-ce5ca87caf8d
     m_Processors: 
     m_Interactions: 
     m_SingletonActionBindings: []
@@ -273,10 +306,21 @@ MonoBehaviour:
     m_Interactions: 
     m_SingletonActionBindings: []
     m_Flags: 0
+  input_UIToggleLoadout:
+    m_Name: Input_UI Toggle Loadout
+    m_Type: 0
+    m_ExpectedControlType: 
+    m_Id: fbcad83d-2a71-4d69-99d1-06d3df232936
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings: []
+    m_Flags: 0
   InteractSprite_Keyboard: {fileID: 0}
   InteractSprite_XBox: {fileID: 0}
   IsInteractHeld: 0
   IsInteractPressed: 0
+  IsDoorInteractHeld: 0
+  IsDoorInteractPressed: 0
   isDashHeld: 0
   isDashPressed: 0
   IsMinimapHeld: 0
@@ -410,6 +454,7 @@ MonoBehaviour:
   - poolName: Fragment
     prefab: {fileID: 8844255175287915473, guid: 625060cc45143d8429d61ed12c1cae95, type: 3}
     initialSize: 1
+  maxActiveFragments: 120
 --- !u!114 &4544473805201243755
 MonoBehaviour:
   m_ObjectHideFlags: 0

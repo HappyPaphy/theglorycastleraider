@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 031480765d9ab396dd286f2c57e31e34, type: 3}
+  m_Name: GraphicsExtras
+  m_EditorClassIdentifier: Assembly-CSharp::GraphicsExtrasSettings
+  spriteMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
+  livingTorches: 1
+  flameFrames:
+  - {fileID: -362583778, guid: b34fd52dd8795574eb486adfe0e13676, type: 3}
+  - {fileID: -141549187, guid: b34fd52dd8795574eb486adfe0e13676, type: 3}
+  - {fileID: -93318839, guid: b34fd52dd8795574eb486adfe0e13676, type: 3}
+  - {fileID: 433780485, guid: b34fd52dd8795574eb486adfe0e13676, type: 3}
+  flameFps: 9
+  flicker: 0.14
+  flickerSpeed: 5
+  glowColor: {r: 1, g: 0.4, b: 0.1, a: 0.3}
+  glowSize: 1.6
+  embersPerSecond: 2.5
+  emberHot: {r: 1, g: 0.75, b: 0.3, a: 1}
+  emberCold: {r: 1, g: 0.4, b: 0.1, a: 1}
+  airAndDepth: 1
+  areas:
+  - name: Prison
+    hazeColor: {r: 0.05, g: 0.06, b: 0.1, a: 1}
+    hazeStart: 3
+    hazeEnd: 30
+    dustColor: {r: 1, g: 0.85, b: 0.65, a: 0.35}
+    moonTint: {r: 1, g: 1, b: 1, a: 1}
+  - name: Maze Yard
+    hazeColor: {r: 0.06, g: 0.035, b: 0.1, a: 1}
+    hazeStart: 4
+    hazeEnd: 48
+    dustColor: {r: 0.7, g: 0.85, b: 1, a: 0.5}
+    moonTint: {r: 0.72, g: 0.82, b: 1, a: 1}
+  - name: Castle
+    hazeColor: {r: 0.05, g: 0.028, b: 0.045, a: 1}
+    hazeStart: 3
+    hazeEnd: 32
+    dustColor: {r: 1, g: 0.85, b: 0.65, a: 0.35}
+    moonTint: {r: 1, g: 1, b: 1, a: 1}
+  dustCount: 140
+  enemyShadows: 1
+  shadowGround:
+    serializedVersion: 2
+    m_Bits: 1281
+  shadowStrength: 0.95
+  shadowSize: 2.2

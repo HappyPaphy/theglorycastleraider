@@ -1,0 +1,31 @@
+{
+  "idle": {"frames": 6, "keys": {
+    "0": {},
+    "3": {"hips": {"move": [0,-2,0]}, "torso": {"pitch": 3}, "head": {"pitch": -2, "move": [0,-1]}, "sword": {"rot": 2, "pitch": 4, "move": [0,0,3]}},
+    "6": {"hips": {}, "torso": {}, "head": {}, "sword": {}}}},
+  "walk": {"frames": 8, "keys": {
+    "0": {"hips": {"move": [0,-4]}, "torso": {"yaw": 7, "pitch": 4}, "head": {"yaw": -5}, "footL": {"move": [0,0,26]}, "footR": {"move": [0,0,-26]}},
+    "2": {"hips": {"move": [-3,0], "rot": 2}, "footL": {"move": [0,0,0]}, "footR": {"move": [-3,14,4], "pitch": -15}, "sword": {"rot": -2, "pitch": 3}},
+    "4": {"hips": {"move": [0,-4]}, "torso": {"yaw": -7, "pitch": 4}, "head": {"yaw": 5}, "footL": {"move": [0,0,-26]}, "footR": {"move": [0,0,26]}},
+    "6": {"hips": {"move": [3,0], "rot": -2}, "footL": {"move": [3,14,4], "pitch": -15}, "footR": {"move": [0,0,0]}, "sword": {"rot": 2, "pitch": 3}},
+    "8": {"hips": {"move": [0,-4]}, "torso": {"yaw": 7, "pitch": 4}, "head": {"yaw": -5}, "footL": {"move": [0,0,26]}, "footR": {"move": [0,0,-26]}, "sword": {}}}},
+  "attack": {"frames": 8, "loop": false, "keys": {
+    "0": {},
+    "2": {"hips": {"move": [-2,-3,-8]}, "torso": {"pitch": -6, "yaw": -8}, "head": {"pitch": 4}, "sword": {"move": [10,60,-8], "rot": 42, "pitch": -28}, "footR": {}},
+    "3": {"hips": {"move": [-2,-3,-12]}, "torso": {"pitch": -8, "yaw": -10}, "head": {"pitch": 6}, "sword": {"move": [10,64,-10], "rot": 55, "pitch": -35}, "footR": {"move": [0,9,6]}},
+    "4": {"hips": {"move": [0,-5,10]}, "torso": {"pitch": 5, "yaw": 2}, "head": {"pitch": -2}, "sword": {"move": [6,32,18], "rot": -4, "pitch": 34}, "footR": {"move": [2,3,24]}},
+    "5": {"hips": {"move": [0,-8,24]}, "torso": {"pitch": 12, "yaw": 8}, "head": {"pitch": -6}, "sword": {"move": [-2,18,30], "rot": 12, "pitch": 58, "scale": 1.15}, "footR": {"move": [2,0,40]}},
+    "6": {"hips": {"move": [0,-9,24]}, "torso": {"pitch": 14, "yaw": 10}, "head": {"pitch": -7}, "sword": {"move": [-8,10,24], "rot": 30, "pitch": 122}, "footR": {"move": [2,0,40]}},
+    "7": {"hips": {"move": [0,-5,12]}, "torso": {"pitch": 7, "yaw": 5}, "head": {"pitch": -4}, "sword": {"move": [-3,4,12], "rot": 4, "pitch": 45}, "footR": {"move": [1,0,16]}}}},
+  "hit": {"frames": 4, "loop": false, "keys": {
+    "0": {},
+    "1": {"hips": {"move": [-3,-4,-16]}, "torso": {"pitch": -20, "rot": 5, "yaw": -12}, "head": {"pitch": -14, "rot": 5}, "sword": {"rot": -10, "pitch": 25, "move": [2,2,8]}, "footL": {"move": [0,0,-8]}},
+    "2": {"hips": {"move": [-4,-5,-20]}, "torso": {"pitch": -16, "rot": 6, "yaw": -12}, "head": {"pitch": 4, "rot": 4}, "sword": {"rot": -14, "pitch": 20, "move": [2,2,6]}, "footL": {"move": [0,0,-14]}},
+    "4": {"hips": {}, "torso": {}, "head": {}, "sword": {}, "footL": {}}}},
+  "death": {"frames": 7, "loop": false, "keys": {
+    "0": {},
+    "1": {"hips": {"move": [-2,-6,-10]}, "torso": {"pitch": -16, "rot": 4}, "head": {"pitch": -12}, "sword": {"rot": -20, "pitch": 20}},
+    "3": {"master": {"rot": 10, "move": [12,1]}, "hips": {"move": [0,-20,4]}, "torso": {"pitch": 18, "rot": -2}, "head": {"pitch": 12, "rot": -6}, "sword": {"rot": -70, "pitch": -20, "move": [-4,-6]}, "footL": {}, "footR": {}},
+    "5": {"master": {"rot": 72, "move": [62,20]}, "hips": {"move": [0,-6,0]}, "torso": {"rot": 4, "pitch": 6}, "head": {"rot": 10}, "sword": {"rot": -150, "move": [-4,-8]}, "footL": {"move": [10,0]}, "footR": {"move": [-10,0]}},
+    "6": {"master": {"rot": 90, "move": [70,32]}, "hips": {"move": [0,-2,0]}, "torso": {}, "head": {"rot": 3}, "sword": {"rot": -174, "move": [-4,-8]}, "footL": {"move": [14,0]}, "footR": {"move": [-14,0]}}}}
+}

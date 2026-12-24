@@ -14,7 +14,7 @@ public enum FootState
 }
 
 [RequireComponent(typeof(CharacterController))]
-public class PlayerController : PlayerEntity
+public partial class PlayerController : PlayerEntity // Wall Run: PlayerController.WallRun.cs
 {
     [Header("Components")]
     public CoinWallet coinWallet;
@@ -133,14 +133,17 @@ public class PlayerController : PlayerEntity
                 if (!PauseGame.instance.IsPaused && !EquipmentLoadOut.instance.isPanelActive && !DevItemGiver.IsOpen)
                 {
                     ChooseAnimations();
-                    HandleKick();
+                    bool climbing = UpdateClimb(); // ladders / ledges (PlayerController.Climb.cs)
+                    if (climbing) { StopSneaking(); }
+                    if (!climbing) { HandleKick(); }
                     HandleMouseLook();
-                    HandleMovement();
+                    if (!climbing) { HandleMovement(); }
                     RecoverFromJolt();
                     StaminaRecover();
                 }
             }
         }
+        else if (IsDown) { UpdateDown(); } // co-op: waiting for help (PlayerController.Coop.cs)
 
         base.Update();
     }
@@ -158,7 +161,8 @@ public class PlayerController : PlayerEntity
                 // 2. Check if there is an enemy in front we can execute
                 EnemyEntity targetEnemy = PlayerWeaponManager.instance.GetEnemyInFront();
 
-                if (targetEnemy != null && targetEnemy.isStunned && !isExecuting)
+                if (targetEnemy != null && !isExecuting &&
+                    (targetEnemy.isStunned || (!targetEnemy.IsTough && targetEnemy.CanBeSneakAttacked(transform.position))))
                 {
                     // Branch A: Execution!
                     RumbleManager.instance.RumblePulse(1f, 2.5f, 0.3f);
@@ -330,9 +334,9 @@ public class PlayerController : PlayerEntity
         }
         
         cameraTransform.localRotation = Quaternion.Euler(
-            verticalRotation + currentJolt.x,
+            verticalRotation + currentJolt.x + wallRunPitch, // wall run head-bob
             currentJolt.y,
-            currentJolt.z
+            currentJolt.z + wallRunRoll // wall run: lean toward the wall + bob
         );
 
     }
@@ -348,6 +352,7 @@ public class PlayerController : PlayerEntity
             {
                 weaponSway.TriggerJumpImpulse(); // Reusing the heavy slam effect for landing
                 TriggerMeleeJolt(new Vector3(-10f, 0f, 0f));
+                StealthNoise.Make(transform.position, StealthSettings.Load().landNoise);
             }
         }
         wasGroundedLastFrame = isGrounded;
@@ -364,6 +369,7 @@ public class PlayerController : PlayerEntity
         }
 
         Vector3 standardMove = transform.right * moveValue.x + transform.forward * moveValue.y;
+        UpdateSneak(standardMove.sqrMagnitude > 0.01f); // PlayerController.Sneak.cs
 
         if (InputSchemeManager.instance.isDashPressed && isGrounded && !isSliding && !isAttacking && !isExecuting && !isHeld && standardMove.sqrMagnitude > 0.01f)
         {
@@ -379,6 +385,7 @@ public class PlayerController : PlayerEntity
                 controller.height = slideHeight;
 
                 weaponSway.TriggerSlideImpulse();
+                StealthNoise.Make(transform.position, StealthSettings.Load().landNoise);
             }
         }
 
@@ -415,7 +422,7 @@ public class PlayerController : PlayerEntity
         }
         else
         {
-            bool isSprinting = InputSchemeManager.instance.isSprintHeld && CharacterStaminaComponent.CurrentStamina > 0f;
+            bool isSprinting = InputSchemeManager.instance.isSprintHeld && CharacterStaminaComponent.CurrentStamina > 0f && !IsSneaking;
 
             if (isSprinting && moveValue.sqrMagnitude > 0.01f)
             {
@@ -424,7 +431,7 @@ public class PlayerController : PlayerEntity
             }
             else
             {
-                currentSpeed = walkSpeed;
+                currentSpeed = IsSneaking ? walkSpeed * StealthSettings.Load().sneakSpeed : walkSpeed;
             }
 
             finalMove = standardMove;
@@ -453,6 +460,8 @@ public class PlayerController : PlayerEntity
             pushVelocity = Vector3.MoveTowards(pushVelocity, Vector3.zero, 14f * Time.deltaTime);
         }
 
+        UpdateWallRun(moveValue, ref finalMove, ref currentSpeed); // Wall Run (Camp ability)
+
         controller.Move(finalMove * currentSpeed * Time.deltaTime);
 
         if (InputSchemeManager.instance.isJumpPressed && isGrounded && !isSliding && !isAttacking && !isHeld)
@@ -471,14 +480,14 @@ public class PlayerController : PlayerEntity
         }
         else
         {
-            velocity.y += gravity * Time.deltaTime;
+            velocity.y += gravity * WallRunGravityScale * Time.deltaTime; // weaker gravity while wall running
             controller.Move(velocity * Time.deltaTime);
         }
     }
 
     public void TakeSwordHit(EnemyEntity enemy)
     {
-        if(isExecuting || isHeld) { return; } // while a Brute holds you, nobody else can hit you
+        if(isExecuting || isHeld || CantBeHurt) { return; } // while a Brute holds you, nobody else can hit you
 
         // Blocks and parries only work against attacks from in front (the way the camera faces)
         bool isFacingAttacker = IsFacingAttack(enemy.transform.position);
@@ -552,7 +561,7 @@ public class PlayerController : PlayerEntity
 
     public void TakeArrowHit(ArrowProjectile arrow)
     {
-        if (isExecuting || isHeld) { return; }
+        if (isExecuting || isHeld || CantBeHurt) { return; }
 
         bool isFacingAttacker = IsFacingAttack(transform.position - arrow.transform.forward * 3f);
 
@@ -624,7 +633,7 @@ public class PlayerController : PlayerEntity
     /// </summary>
     public void TakeUnblockableHit(float rawDamage, Vector3 source)
     {
-        if (isExecuting || isHeld || CharacterHealthComponent.CurrentHP <= 0f) { return; }
+        if (isExecuting || isHeld || CantBeHurt || CharacterHealthComponent.CurrentHP <= 0f) { return; }
         if (AsyncLoaderManager.instance != null && AsyncLoaderManager.instance.isTransitioning) { return; }
 
         postProcressEffect.TriggerDamageEffect();
@@ -666,10 +675,18 @@ public class PlayerController : PlayerEntity
         pushVelocity = push;
     }
 
+    /// <summary>Shoved back by an attack (e.g. the Megaphone's shout). Fades out like the shove after a grab.</summary>
+    public void Push(Vector3 push)
+    {
+        if (isHeld || isExecuting) { return; }
+        push.y = 0f;
+        pushVelocity = push;
+    }
+
     /// <summary>The Brute's crushing hug (only he can hurt you while you're held). Goes through the damage perks.</summary>
     public void TakeGrabDamage(float rawDamage, bool strongFeedback)
     {
-        if (CharacterHealthComponent.CurrentHP <= 0f) { return; }
+        if (CantBeHurt || CharacterHealthComponent.CurrentHP <= 0f) { return; }
         if (AsyncLoaderManager.instance != null && AsyncLoaderManager.instance.isTransitioning) { return; }
 
         HealthEffect(false);
@@ -774,6 +791,7 @@ public class PlayerController : PlayerEntity
 
     public override void Die()
     {
+        if (Coop.Online) { GoDown(); return; } // a teammate can help you up
         if(isDiedOnce) { return; }
 
         //controller.enabled = false;

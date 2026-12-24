@@ -16,6 +16,9 @@ public class SpellProjectile : MonoBehaviour
     [Header("Visuals")]
     public GameObject impactEffectPrefab;
 
+    /// <summary>Co-op: another player's spell. It flies here too, but it hits on their PC.</summary>
+    [HideInInspector] public bool onlyLook;
+
     private void Start()
     {
         // Ensure the Rigidbody doesn't fall due to gravity if it's a straight-shooting spell
@@ -41,7 +44,8 @@ public class SpellProjectile : MonoBehaviour
         EnemyEntity targetEnemy = other.GetComponent<EnemyEntity>();
         Fracture destructible = other.GetComponent<Fracture>();
 
-        if (targetEnemy != null)
+        if (onlyLook) { }
+        else if (targetEnemy != null)
         {
             // False for 'isLeftAttack' as spells don't have a specific swing direction
             targetEnemy.TakeSpellHit(false, other.ClosestPoint(transform.position), damage, isBlockable, knockBackForce, damageImpactSound);

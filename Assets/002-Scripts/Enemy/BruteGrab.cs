@@ -76,9 +76,9 @@ public class BruteGrab : MonoBehaviour
     public bool TryStart()
     {
         if (state != GrabState.Ready || cooldown > 0f) { return false; }
-        PlayerController player = PlayerController.instance;
-        if (player == null || player.isHeld || player.isExecuting || player.CharacterHealthComponent.CurrentHP <= 0f) { return false; }
-        if (FlatDistance(player.transform.position) > grabRange) { return false; }
+        Transform target = Target;
+        if (!CanBeGrabbed(target)) { return false; }
+        if (FlatDistance(target.position) > grabRange) { return false; }
 
         windup = StartCoroutine(Windup());
         return true;
@@ -101,7 +101,7 @@ public class BruteGrab : MonoBehaviour
     {
         if (state == GrabState.Windup && windup != null) { StopCoroutine(windup); }
         windup = null;
-        if (state == GrabState.Holding) { ReleasePlayer(Vector3.zero); }
+        if (state == GrabState.Holding) { ReleasePlayer(Vector3.zero); TellHost(); }
         RestoreColor();
         state = GrabState.Ready;
         cooldown = grabCooldown;
@@ -124,8 +124,9 @@ public class BruteGrab : MonoBehaviour
         windup = null;
 
         PlayerController player = PlayerController.instance;
-        bool canGrab = player != null && !player.isHeld && !player.isExecuting && player.CharacterHealthComponent.CurrentHP > 0f
-                       && FlatDistance(player.transform.position) <= grabRange + 0.3f && (owner == null || !owner.isStunned);
+        Transform target = Target;
+        bool canGrab = CanBeGrabbed(target)
+                      && FlatDistance(target.position) <= grabRange + 0.3f && (owner == null || !owner.isStunned);
         if (!canGrab)
         {
             // Missed: short recovery
@@ -135,13 +136,19 @@ public class BruteGrab : MonoBehaviour
         }
 
         // Grab!
-        Vector3 toPlayer = player.transform.position - transform.position;
+        Vector3 toPlayer = target.position - transform.position;
         toPlayer.y = 0f;
         holdDirection = toPlayer.sqrMagnitude > 0.01f ? toPlayer.normalized : transform.forward;
         state = GrabState.Holding;
         struggle = 0f;
         tickTimer = 0f;
         ticks = 0;
+        otherVictim = Players.Avatar(target);
+        if (otherVictim != null) // co-op: their own PC holds them, and they struggle there
+        {
+            CoopEnemies.HitOther(otherVictim, owner, CoopEnemies.Hit.Grab, 0f, holdDirection);
+            yield break;
+        }
         player.BeginHeld(this);
         GrabStruggleUI.Show();
         if (SoundManager.instance != null) { SoundManager.instance.KickSound_Human(player.transform.position); }
@@ -152,6 +159,12 @@ public class BruteGrab : MonoBehaviour
     {
         if (cooldown > 0f) { cooldown -= Time.deltaTime; }
         if (state != GrabState.Holding) { return; }
+
+        if (!ReferenceEquals(otherVictim, null))
+        {
+            if (otherVictim == null || otherVictim.IsDown || !otherVictim.IsHere || owner == null || owner.IsDead) { ForceRelease(); }
+            return;
+        }
 
         PlayerController player = PlayerController.instance;
         if (player == null || player.CharacterHealthComponent.CurrentHP <= 0f || owner == null || owner.IsDead)
@@ -184,6 +197,7 @@ public class BruteGrab : MonoBehaviour
     private void BreakFree()
     {
         ReleasePlayer(holdDirection * releasePush);
+        TellHost();
         state = GrabState.Ready;
         cooldown = grabCooldown;
         if (SoundManager.instance != null) { SoundManager.instance.KickSound_Human(transform.position); }
@@ -191,6 +205,12 @@ public class BruteGrab : MonoBehaviour
 
     private void ReleasePlayer(Vector3 push)
     {
+        if (!ReferenceEquals(otherVictim, null))
+        {
+            if (otherVictim != null) { CoopEnemies.HitOther(otherVictim, owner, CoopEnemies.Hit.LetGo, 0f, push); }
+            otherVictim = null;
+            return;
+        }
         GrabStruggleUI.Hide();
         PlayerController player = PlayerController.instance;
         if (player != null) { player.EndHeld(push); }
@@ -204,9 +224,9 @@ public class BruteGrab : MonoBehaviour
 
     private void FacePlayer()
     {
-        PlayerController player = PlayerController.instance;
-        if (player == null) { return; }
-        Vector3 d = player.transform.position - transform.position;
+        Transform target = Target;
+        if (target == null) { return; }
+        Vector3 d = target.position - transform.position;
         d.y = 0f;
         if (d.sqrMagnitude > 0.01f) { transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(d), Time.deltaTime * 8f); }
     }
@@ -221,5 +241,53 @@ public class BruteGrab : MonoBehaviour
         Vector3 d = p - transform.position;
         d.y = 0f;
         return d.magnitude;
+    }
+
+    // ---------- Co-op: somebody on another PC is held ----------
+
+    private CoopAvatar otherVictim;
+
+    private Transform Target => owner != null && owner.Target != null ? owner.Target : PlayerController.instance != null ? PlayerController.instance.transform : null;
+
+    private static bool CanBeGrabbed(Transform who)
+    {
+        CoopAvatar other = Players.Avatar(who);
+        if (other != null) { return other.IsHere && !other.IsDown && !other.IsHeld && !other.IsExecuting; }
+        PlayerController player = PlayerController.instance;
+        return player != null && !player.isHeld && !player.isExecuting && player.CharacterHealthComponent.CurrentHP > 0f;
+    }
+
+    private void TellHost() { if (owner is EnemyPuppet puppet && puppet != null) { puppet.Tell(CoopEnemies.Answer.Freed); } }
+
+    /// <summary>The host's Brute caught the player on this PC. False = not possible right now.</summary>
+    public bool HoldHere(Vector3 direction)
+    {
+        PlayerController player = PlayerController.instance;
+        if (player == null || !CanBeGrabbed(player.transform)) { return false; }
+        holdDirection = direction.sqrMagnitude > 0.01f ? direction.normalized : transform.forward;
+        state = GrabState.Holding;
+        struggle = tickTimer = 0f;
+        ticks = 0;
+        player.BeginHeld(this);
+        GrabStruggleUI.Show();
+        if (SoundManager.instance != null) { SoundManager.instance.KickSound_Human(player.transform.position); }
+        if (RumbleManager.instance != null) { RumbleManager.instance.RumblePulse(1f, 2f, 0.3f); }
+        return true;
+    }
+
+    /// <summary>The host's Brute lets go (he was hit, or died).</summary>
+    public void LetGoHere(Vector3 push)
+    {
+        if (state == GrabState.Holding) { ReleasePlayer(push); }
+        state = GrabState.Ready;
+    }
+
+    /// <summary>Host: the held player broke free on their own PC.</summary>
+    public void OtherGotFree()
+    {
+        if (state != GrabState.Holding || ReferenceEquals(otherVictim, null)) { return; }
+        otherVictim = null;
+        state = GrabState.Ready;
+        cooldown = grabCooldown;
     }
 }

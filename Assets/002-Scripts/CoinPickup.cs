@@ -51,6 +51,7 @@ public class CoinPickup : MonoBehaviour
     [SerializeField] private float lifetime = 90f;
 
     private int value = 1;
+    private int id; // co-op: the same piece on every PC
     private Vector3 velocity;
     private bool grounded;
     private bool collected;
@@ -65,7 +66,7 @@ public class CoinPickup : MonoBehaviour
     /// <summary>Drops emeralds (meta currency) the same way as coins: Resources/Pickups/EmeraldPickup.</summary>
     public static void DropEmeralds(Vector3 position, int total, int maxPieces = 4)
     {
-        if (total <= 0) { return; }
+        if (total <= 0 || CoopWorld.LeavesDropsToOther) { return; }
         if (emeraldPrefab == null) { emeraldPrefab = Resources.Load<CoinPickup>(EmeraldPrefabPath); }
         if (emeraldPrefab == null)
         {
@@ -86,7 +87,7 @@ public class CoinPickup : MonoBehaviour
     /// </summary>
     public static void Drop(Vector3 position, int totalValue, int maxPieces = 6)
     {
-        if (totalValue <= 0) { return; }
+        if (totalValue <= 0 || CoopWorld.LeavesDropsToOther) { return; }
 
         if (prefab == null) { prefab = Resources.Load<CoinPickup>(PrefabPath); }
         if (prefab == null)
@@ -99,17 +100,19 @@ public class CoinPickup : MonoBehaviour
         Spawn(prefab, position, totalValue, maxPieces);
     }
 
-    private static void Spawn(CoinPickup source, Vector3 position, int totalValue, int maxPieces)
+    private static void Spawn(CoinPickup source, Vector3 position, int totalValue, int maxPieces, int firstId = 0)
     {
         int pieces = Mathf.Clamp(totalValue, 1, Mathf.Max(1, maxPieces));
         int baseValue = totalValue / pieces;
         int remainder = totalValue % pieces;
+        if (firstId == 0) { firstId = CoopWorld.CoinsDropped(source.currency, position, totalValue, pieces); }
 
         for (int i = 0; i < pieces; i++)
         {
             CoinPickup coin = Instantiate(source, position, Quaternion.identity);
             coin.value = baseValue + (i < remainder ? 1 : 0);
             coin.Launch(i, pieces);
+            if (firstId != 0) { coin.id = firstId + i; CoopWorld.Lies(coin.id, coin); }
         }
     }
 
@@ -239,9 +242,33 @@ public class CoinPickup : MonoBehaviour
     // COLLECT
     // =========================================================
 
+    // ---------- Co-op: what is picked up counts for everybody ----------
+
+    public static void DropFromOther(Currency currency, Vector3 position, int total, int pieces, int firstId)
+    {
+        CoinPickup source = Resources.Load<CoinPickup>(currency == Currency.Emerald ? EmeraldPrefabPath : PrefabPath);
+        if (source != null) { Spawn(source, position, total, pieces, firstId); }
+    }
+
+    /// <summary>Another player picked something up: this one gets the same.</summary>
+    public static void Receive(Currency currency, int amount)
+    {
+        if (currency == Currency.Emerald) { MetaRun.CollectEmeralds(amount); } else { AddToWallet(amount); }
+    }
+
+    public void TakenByOther()
+    {
+        if (collected) { return; }
+        collected = true;
+        SpawnFloatingText($"+{value}", transform.position + Vector3.up * textHeight, textRise, textColor);
+        transform.DOKill();
+        transform.DOScale(0f, 0.12f).SetLink(gameObject).OnComplete(() => Destroy(gameObject));
+    }
+
     private void Collect()
     {
         collected = true;
+        if (!CoopWorld.Take(id, currency, value)) { Destroy(gameObject); return; }
         if (currency == Currency.Emerald) { MetaRun.CollectEmeralds(value); } // kept between runs
         else { AddToWallet(value); }
 

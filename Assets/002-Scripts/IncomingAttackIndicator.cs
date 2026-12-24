@@ -60,6 +60,12 @@ public class IncomingAttackIndicator : MonoBehaviour
     /// <param name="windup">Seconds until the hit lands.</param>
     public static void Warn(Transform attacker, float windup)
     {
+        if (!CoopEnemies.WarnOther(attacker, windup)) { Show(attacker, windup); } // co-op: on the screen of whoever is attacked
+    }
+
+    /// <summary>On this screen.</summary>
+    public static void Show(Transform attacker, float windup)
+    {
         if (attacker == null) { return; }
         if (PlayerCurses.RearWarningDisabled) { return; } // curse: Blind Spot
 

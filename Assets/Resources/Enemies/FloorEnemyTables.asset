@@ -17,9 +17,12 @@ MonoBehaviour:
     fromFloor: 0
     toFloor: 2
     enemies:
-    - enemyPrefab: {fileID: 416580324300761838, guid: b3e04695723c417499cc875a85d071a3, type: 3}
+    - enemyPrefab: {fileID: 1921496261431891020, guid: c689a679486a96242a3cac7273925da4, type: 3}
+      spawnChance: 8
+      levelIndexRequirement: 0
+    - enemyPrefab: {fileID: 324659773691891194, guid: 7d775304740458944a8a60a6d0550515, type: 3}
       spawnChance: 15
-      levelIndexRequirement: 1
+      levelIndexRequirement: 0
     - enemyPrefab: {fileID: 1742776970562387968, guid: 980b27a22998c614d8df7d1f4b762998, type: 3}
       spawnChance: 25
       levelIndexRequirement: 1
@@ -30,6 +33,15 @@ MonoBehaviour:
     fromFloor: 6
     toFloor: 8
     enemies:
+    - enemyPrefab: {fileID: 1921496261431891020, guid: c689a679486a96242a3cac7273925da4, type: 3}
+      spawnChance: 8
+      levelIndexRequirement: 0
+    - enemyPrefab: {fileID: 324659773691891194, guid: 257798dc8469e5a4e8f579d6c5307ceb, type: 3}
+      spawnChance: 15
+      levelIndexRequirement: 0
+    - enemyPrefab: {fileID: 324659773691891194, guid: 1dab6cbbfc3712f489867bfb100cf71e, type: 3}
+      spawnChance: 14
+      levelIndexRequirement: 0
     - enemyPrefab: {fileID: 416580324300761838, guid: b3e04695723c417499cc875a85d071a3, type: 3}
       spawnChance: 20
       levelIndexRequirement: 0

@@ -50,6 +50,40 @@ public class PlayerWeaponManager : MonoBehaviour
     [SerializeField] private Animator anim_LeftHand;
     [SerializeField] private Animator anim_RightHand;
 
+    /// <summary>
+    /// Loads these weapon animator controllers once on a hidden copy of the hand, so the first time a weapon is
+    /// equipped doesn't stall (FirstUseWarmup). No animation events fire.
+    /// </summary>
+    public void WarmUpAnimators(IEnumerable<RuntimeAnimatorController> controllers)
+    {
+        if (anim_RightHand == null) { return; }
+        var go = new GameObject("Hand Warmup", typeof(RectTransform), typeof(CanvasRenderer), typeof(UnityEngine.UI.Image), typeof(CanvasGroup));
+        go.transform.SetParent(anim_RightHand.transform.parent, false);
+        go.GetComponent<CanvasGroup>().alpha = 0f;
+        Animator a = go.AddComponent<Animator>();
+        a.fireEvents = false;
+        foreach (RuntimeAnimatorController c in controllers)
+        {
+            if (c == null) { continue; }
+            a.runtimeAnimatorController = c;
+            a.Play("IsIdle", -1, 0f);
+            a.Update(0f);
+        }
+        Destroy(go);
+    }
+
+    /// <summary>Hide / show the weapon hands (e.g. while climbing, when the Climb Hands take over).</summary>
+    public void SetHandsHidden(bool hidden)
+    {
+        foreach (Animator a in new[] { anim_LeftHand, anim_RightHand })
+        {
+            if (a == null) { continue; }
+            CanvasGroup g = a.GetComponent<CanvasGroup>();
+            if (g == null) { g = a.gameObject.AddComponent<CanvasGroup>(); }
+            g.alpha = hidden ? 0f : 1f;
+        }
+    }
+
     public Weapon[] rightHandWeapons = new Weapon[3];
     public Weapon[] leftHandWeapons = new Weapon[3];
 
@@ -161,7 +195,7 @@ public class PlayerWeaponManager : MonoBehaviour
 
     void Update()
     {
-        if (PauseGame.instance.IsPaused || DevItemGiver.IsOpen || playerController.CharacterHealthComponent.CurrentHP <= 0) return;
+        if (PauseGame.instance.IsPaused || DevItemGiver.IsOpen || playerController.IsClimbing || playerController.CharacterHealthComponent.CurrentHP <= 0) return; // no attacks while climbing
 
         ChooseAnimations();
 
@@ -630,6 +664,33 @@ public class PlayerWeaponManager : MonoBehaviour
                 break;
             case EquipmentSlotType.Spell:
                 equippedSpells[slotIndex] = item;
+                break;
+        }
+    }
+
+    /// <summary>Empties one loadout slot (the item stays in the inventory).</summary>
+    public void UnequipSlot(EquipmentSlotType slotType, int slotIndex)
+    {
+        switch (slotType)
+        {
+            case EquipmentSlotType.RightHand:
+                if (slotIndex < 0 || slotIndex >= rightHandWeapons.Length) { return; }
+                rightHandWeapons[slotIndex] = null;
+                if (slotIndex == activeRightSlot) UpdateAnimatorControllers(false);
+                break;
+            case EquipmentSlotType.LeftHand:
+                if (slotIndex < 0 || slotIndex >= leftHandWeapons.Length) { return; }
+                leftHandWeapons[slotIndex] = null;
+                if (slotIndex == activeLeftSlot) UpdateAnimatorControllers(true);
+                break;
+            case EquipmentSlotType.Item:
+                if (slotIndex >= 0 && slotIndex < equippedItems.Length) { equippedItems[slotIndex] = null; }
+                break;
+            case EquipmentSlotType.Ring:
+                if (slotIndex >= 0 && slotIndex < equippedRings.Length) { equippedRings[slotIndex] = null; }
+                break;
+            case EquipmentSlotType.Spell:
+                if (slotIndex >= 0 && slotIndex < equippedSpells.Length) { equippedSpells[slotIndex] = null; }
                 break;
         }
     }
@@ -1339,6 +1400,7 @@ public class PlayerWeaponManager : MonoBehaviour
                     {
                         // Parented to transform so the flamethrower follows the player's camera turning
                         Instantiate(spell.spellPrefab, castTransform.position, castTransform.rotation, castTransform);
+                        CoopFx.SpellCast(spell.spellPrefab, castTransform); // the other players see it
                         
                         playerController.DepleteUltimate(spell.continuousManaDrainRate);
                         playerController.StaminaDepleted(spell.continuousStaminaDrainRate);
@@ -1363,6 +1425,7 @@ public class PlayerWeaponManager : MonoBehaviour
             if (spell.spellPrefab != null)
             {
                 Instantiate(spell.spellPrefab, castTransform.position, castTransform.rotation, castTransform);
+                CoopFx.SpellCast(spell.spellPrefab, castTransform); // the other players see it
                 EndSpellCast(weapon, isLeftHand);
                 // TODO: Pass 'finalCharge' to the spawned projectile script here so it knows its multiplier
             }
@@ -1476,6 +1539,19 @@ public class PlayerWeaponManager : MonoBehaviour
         }*/
     }
 
+    /// <summary>Co-op: this player fell. Nothing in the hands goes on.</summary>
+    public void CoopDropEverything()
+    {
+        StopAllCoroutines();
+        if (quickMenu_Spell.isMenuActive) { quickMenu_Spell.CloseMenu(); }
+        if (quickMenu_Item.isMenuActive) { quickMenu_Item.CloseMenu(); }
+        if (quickMenu_LeftWeapon.isMenuActive) { quickMenu_LeftWeapon.CloseMenu(); }
+        if (quickMenu_RightWeapon.isMenuActive) { quickMenu_RightWeapon.CloseMenu(); }
+        isBlockingLeft = isBlockingRight = false;
+        currentState_LeftHand = currentState_Righthand = PerformActionState.Idle;
+        if (SoundManager.instance != null) { SoundManager.instance.FireSound_Combustion(transform.position, false); }
+    }
+
     private IEnumerator KickHeadOffFinisher(float targetYaw, float targetPitch, EnemyEntity targetEnemy)
     {
         playerController.EnableKick();
@@ -1494,10 +1570,11 @@ public class PlayerWeaponManager : MonoBehaviour
         PlayerPerkManager.Instance.OnEnemyKilled(true);
         if (targetEnemy != null) { targetEnemy.MarkKillReported(); } // don't count it again when it dies
 
-        if (targetEnemy.decapitatedHeadPrefab != null)
+        if (targetEnemy != null && targetEnemy.decapitatedHeadPrefab != null)
         {
             Vector3 headSpawnPos = targetEnemy.executeTransform.position;
             Instantiate(targetEnemy.decapitatedHeadPrefab, headSpawnPos, Random.rotation);
+            CoopEnemies.SendHead(targetEnemy, headSpawnPos);
         }
 
         cameraFollow.isSmoothing = false;
@@ -1518,6 +1595,12 @@ public class PlayerWeaponManager : MonoBehaviour
     public void StartExecutionRoutine(EnemyEntity targetEnemy)
     {
         playerController.StaminaDepleted(executeStaminaCost);
+        if (!targetEnemy.IsPlayerDetected && targetEnemy.Stealth != null) // a sneak attack: too late to turn round, and quiet
+        {
+            targetEnemy.Stealth.Freeze(1.5f);
+            StealthNoise.Hush(1.5f);
+            if (Coop.IsClient) { CoopEnemies.Send(targetEnemy, CoopEnemies.Blow.Freeze, damage: 1.5f); }
+        }
         StartCoroutine(ExecutionSequence(targetEnemy));
     }
 
@@ -1536,8 +1619,23 @@ public class PlayerWeaponManager : MonoBehaviour
         return null;
     }
 
+    // Striking an enemy from behind before it noticed you: an execution, like after a stun (the tough ones: see TakeSneakHit)
+    private bool TrySneakExecution()
+    {
+        if (playerController.isExecuting) { return true; } // one at a time: this click does nothing
+        if (playerController.isHeld) { return false; }
+        EnemyEntity target = GetEnemyInFront();
+        if (target == null || target.IsTough || !target.CanBeSneakAttacked(transform.position)) { return false; }
+
+        RumbleManager.instance.RumblePulse(1f, 2.5f, 0.3f);
+        StartExecutionRoutine(target);
+        return true;
+    }
+
     private void PerformAttack(Weapon weapon, bool isLeftHand)
     {
+        if (IsMelee(weapon) && TrySneakExecution()) { return; }
+
         // Swinging while sliding or jumping is allowed
 
         ApplyAttackJolt(weapon, isLeftHand);
@@ -1650,7 +1748,8 @@ public class PlayerWeaponManager : MonoBehaviour
                         if (toEnemy.magnitude < weapon.closeRangePenaltyDistance) { calculatedDamage *= weapon.closeRangeDamageMultiplier; }
                     }
 
-                    targetEnemy.TakeSwordHit(isLeftAttack, hit.point, calculatedDamage, true, isLeftHand, weapon.damageImpactSound);
+                    if (targetEnemy.CanBeSneakAttacked(transform.position)) { targetEnemy.TakeSneakHit(calculatedDamage); cameraBob.TriggerShake(0.293f, 0.1f); }
+                    else { targetEnemy.TakeSwordHit(isLeftAttack, hit.point, calculatedDamage, true, isLeftHand, weapon.damageImpactSound); }
                     hitSomething = true;
                 }
                 else if (destructible != null && processedTargets.Add(destructible))

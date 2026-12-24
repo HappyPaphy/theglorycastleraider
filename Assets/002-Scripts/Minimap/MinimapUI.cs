@@ -12,7 +12,7 @@ using UnityEngine.UI;
 /// </summary>
 public class MinimapUI : MonoBehaviour
 {
-    private enum RoomKind { Normal, Shop, Shrine, Challenge, Treasure, Exit, Boss }
+    private enum RoomKind { Normal, Shop, Shrine, Challenge, Treasure, Exit, RouteExit, Boss }
 
     private class RoomVisual
     {
@@ -26,12 +26,23 @@ public class MinimapUI : MonoBehaviour
         public readonly List<Vector3> doorPositions = new List<Vector3>();
     }
 
+    // A secret loop tunnel: its pieces and its two ends, shown only while the player is inside
+    private class TunnelVisual
+    {
+        public LoopTunnel tunnel;
+        public float alpha;
+        public readonly List<Image> pieces = new List<Image>();
+        public readonly List<Image> ends = new List<Image>();
+    }
+
     private static MinimapUI instance;
     private MinimapSettings settings;
 
     private RectTransform frame;
     private RectTransform content;
-    private RectTransform roomLayer, doorLayer, iconLayer;
+    private RectTransform roomLayer, tunnelLayer, doorLayer, iconLayer;
+    private readonly Dictionary<LoopTunnel, TunnelVisual> tunnels = new Dictionary<LoopTunnel, TunnelVisual>();
+    private readonly List<LoopTunnel> goneTunnels = new List<LoopTunnel>();
     private RectTransform playerArrow;
     private CanvasGroup group;
 
@@ -107,6 +118,7 @@ public class MinimapUI : MonoBehaviour
         content = NewRect("Content", mask);
         content.sizeDelta = Vector2.zero;
         roomLayer = NewRect("Rooms", content);
+        tunnelLayer = NewRect("Tunnels", content); // over the rooms, under the doors and icons
         doorLayer = NewRect("Doors", content);
         iconLayer = NewRect("Icons", content);
 
@@ -141,6 +153,7 @@ public class MinimapUI : MonoBehaviour
         group.alpha = IsHidden() ? 0f : 1f;
 
         SyncRooms(manager);
+        bool inTunnel = UpdateTunnels();
 
         if (manager.currentActiveTile != null) { visited.Add(manager.currentActiveTile); }
 
@@ -163,7 +176,8 @@ public class MinimapUI : MonoBehaviour
         foreach (RoomVisual v in rooms.Values)
         {
             bool isVisited = visited.Contains(v.tile);
-            bool isCurrent = v.tile == manager.currentActiveTile;
+            // In a tunnel the player isn't in any room (the last one they were in shows as explored)
+            bool isCurrent = v.tile == manager.currentActiveTile && (!inTunnel || settings.keepCurrentRoomInTunnel);
             bool isNeighbour = !isVisited && neighbours.Contains(v.tile);
             bool show = isVisited || isNeighbour;
 
@@ -218,6 +232,7 @@ public class MinimapUI : MonoBehaviour
         // North-up map: the arrow turns to show where the player faces. Rotating map: the arrow always points up.
         float facing = player.transform.eulerAngles.y;
         playerArrow.localRotation = settings.rotateWithPlayer ? Quaternion.identity : Quaternion.Euler(0f, 0f, -facing);
+        ShowTeammates(turn, playerOnMap, yaw);
 
         // Icons stay upright
         Quaternion upright = Quaternion.Euler(0f, 0f, -yaw);
@@ -283,6 +298,98 @@ public class MinimapUI : MonoBehaviour
         }
     }
 
+    // =========================================================
+    // SECRET TUNNELS
+    // =========================================================
+
+    // Keep the tunnel visuals in step with the floor's tunnels and fade each one in while the player is inside it
+    // (out again when they leave). Returns true if the player is in a tunnel.
+    private bool UpdateTunnels()
+    {
+        goneTunnels.Clear();
+        foreach (KeyValuePair<LoopTunnel, TunnelVisual> kv in tunnels)
+        {
+            if (kv.Key == null || !kv.Key.isActiveAndEnabled) { goneTunnels.Add(kv.Key); }
+        }
+        foreach (LoopTunnel t in goneTunnels) { DestroyTunnel(tunnels[t]); tunnels.Remove(t); }
+        if (!settings.showSecretTunnels) { return AnyInside(); }
+
+        foreach (LoopTunnel t in LoopTunnel.All)
+        {
+            if (t != null && t.volumes != null && t.volumes.Length > 0 && !tunnels.ContainsKey(t)) { tunnels[t] = CreateTunnel(t); }
+        }
+
+        bool inside = false;
+        float step = settings.tunnelFade > 0f ? Time.unscaledDeltaTime / settings.tunnelFade : 1f;
+        foreach (TunnelVisual v in tunnels.Values)
+        {
+            inside |= v.tunnel.PlayerInside;
+            float target = v.tunnel.PlayerInside ? 1f : 0f;
+            if (Mathf.Approximately(v.alpha, target) && (target > 0f || !v.pieces[0].enabled)) { continue; }
+            v.alpha = Mathf.MoveTowards(v.alpha, target, step);
+            bool show = v.alpha > 0.001f;
+            foreach (Image piece in v.pieces)
+            {
+                piece.enabled = show;
+                Color c = settings.tunnelColor;
+                c.a *= v.alpha;
+                piece.color = c;
+            }
+            foreach (Image end in v.ends)
+            {
+                end.enabled = show;
+                Color c = settings.tunnelEndColor;
+                c.a *= v.alpha;
+                end.color = c;
+            }
+        }
+        return inside;
+    }
+
+    private static bool AnyInside()
+    {
+        foreach (LoopTunnel t in LoopTunnel.All) { if (t != null && t.PlayerInside) { return true; } }
+        return false;
+    }
+
+    private TunnelVisual CreateTunnel(LoopTunnel tunnel)
+    {
+        var v = new TunnelVisual { tunnel = tunnel };
+        float ppm = settings.pixelsPerMeter;
+        // The pieces join edge to edge (no room gap), so the tunnel reads as one winding passage
+        foreach (Bounds b in tunnel.volumes)
+        {
+            RectTransform rt = NewRect("Tunnel", tunnelLayer);
+            rt.localPosition = new Vector2(b.center.x, b.center.z) * ppm;
+            rt.sizeDelta = new Vector2(Mathf.Max(0.5f, b.size.x), Mathf.Max(0.5f, b.size.z)) * ppm;
+            Image piece = rt.gameObject.AddComponent<Image>();
+            piece.sprite = whiteSprite;
+            piece.raycastTarget = false;
+            piece.enabled = false;
+            v.pieces.Add(piece);
+        }
+        // Its two ends: where the cracked walls open into the rooms
+        foreach (Vector3 end in new[] { tunnel.doorA, tunnel.doorB })
+        {
+            if (end == Vector3.zero) { continue; }
+            RectTransform ert = NewRect("Tunnel End", tunnelLayer);
+            ert.localPosition = new Vector2(end.x, end.z) * ppm;
+            ert.sizeDelta = Vector2.one * Mathf.Max(5f, 1.3f * ppm);
+            Image img = ert.gameObject.AddComponent<Image>();
+            img.sprite = whiteSprite;
+            img.raycastTarget = false;
+            img.enabled = false;
+            v.ends.Add(img);
+        }
+        return v;
+    }
+
+    private static void DestroyTunnel(TunnelVisual v)
+    {
+        foreach (Image i in v.pieces) { if (i != null) Destroy(i.gameObject); }
+        foreach (Image i in v.ends) { if (i != null) Destroy(i.gameObject); }
+    }
+
     private RoomVisual CreateVisual(Tile tile)
     {
         var v = new RoomVisual { tile = tile, kind = DetectKind(tile) };
@@ -318,6 +425,12 @@ public class MinimapUI : MonoBehaviour
         }
 
         Sprite iconSprite = IconFor(v.kind);
+        if (v.kind == RoomKind.RouteExit)
+        {
+            // A route exit room shows its route's icon (the exit icon if the route has none)
+            RouteExit door = v.tile.GetComponentInChildren<RouteExit>(true);
+            if (door != null && door.Route != null && door.Route.icon != null) { iconSprite = door.Route.icon; }
+        }
         if (iconSprite != null)
         {
             RectTransform irt = NewRect("Icon", iconLayer);
@@ -349,6 +462,8 @@ public class MinimapUI : MonoBehaviour
     {
         if (tile.GetComponentInChildren<BossRoomTrigger>(true) != null) { return RoomKind.Boss; }
         if (tile.GetComponentInChildren<LastRoomTrigger>(true) != null) { return RoomKind.Exit; }
+        RouteExit exitDoor = tile.GetComponentInChildren<RouteExit>(true);
+        if (exitDoor != null) { return exitDoor.isRouteDoor ? RoomKind.RouteExit : RoomKind.Exit; }
         if (tile.GetComponentInChildren<ShopKeeper>(true) != null) { return RoomKind.Shop; }
         if (tile.GetComponentInChildren<ShrineRoom>(true) != null) { return RoomKind.Shrine; }
         if (tile.GetComponentInChildren<ChallengeRoom>(true) != null) { return RoomKind.Challenge; }
@@ -365,6 +480,7 @@ public class MinimapUI : MonoBehaviour
             case RoomKind.Challenge: return settings.challengeIcon;
             case RoomKind.Treasure: return settings.treasureIcon;
             case RoomKind.Exit: return settings.exitIcon;
+            case RoomKind.RouteExit: return settings.exitIcon;
             case RoomKind.Boss: return settings.bossIcon;
             default: return null;
         }
@@ -376,6 +492,39 @@ public class MinimapUI : MonoBehaviour
         if (v.icon != null) { Destroy(v.icon.gameObject); }
         if (v.levelMarker != null) { Destroy(v.levelMarker.gameObject); }
         foreach (Image d in v.doors) { if (d != null) Destroy(d.gameObject); }
+    }
+
+    // Co-op: the others in their colours, at the edge of the map when they are further away
+    private readonly List<Image> teammates = new List<Image>();
+
+    private void ShowTeammates(Quaternion turn, Vector2 playerOnMap, float yaw)
+    {
+        int n = 0;
+        if (Coop.Online)
+        {
+            foreach (CoopAvatar a in CoopPlayers.Avatars)
+            {
+                if (a == null || !a.IsHere) { continue; }
+                if (n == teammates.Count)
+                {
+                    RectTransform rt = NewRect("Teammate", playerArrow.parent);
+                    rt.sizeDelta = playerArrow.sizeDelta;
+                    Image image = rt.gameObject.AddComponent<Image>();
+                    image.sprite = arrowSprite;
+                    image.raycastTarget = false;
+                    teammates.Add(image);
+                    playerArrow.SetAsLastSibling();
+                }
+                Image mark = teammates[n++];
+                Vector3 at = a.transform.position;
+                Vector3 spot = turn * (new Vector2(at.x, at.z) * settings.pixelsPerMeter - playerOnMap);
+                mark.enabled = true;
+                mark.color = a.IsDown ? MetaUI.Bad : CoopSettings.Load().ColorOf(a.Id);
+                mark.rectTransform.localPosition = Vector3.ClampMagnitude(spot, settings.size * 0.5f - 12f);
+                mark.rectTransform.localRotation = Quaternion.Euler(0f, 0f, yaw - a.transform.eulerAngles.y);
+            }
+        }
+        for (int i = n; i < teammates.Count; i++) { teammates[i].enabled = false; }
     }
 
     private static bool IsHidden()

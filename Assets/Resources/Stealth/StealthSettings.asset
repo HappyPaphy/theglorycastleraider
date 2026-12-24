@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3e3dc77eec34ac0815d2b4b7d41e70d, type: 3}
+  m_Name: StealthSettings
+  m_EditorClassIdentifier: Assembly-CSharp::StealthSettings
+  stealthEnabled: 1
+  viewAngle: 120
+  noticeTimeNear: 0.3
+  noticeTimeFar: 1.8
+  sneakSightRange: 0.65
+  sneakNoticeTime: 1.8
+  edgeNoticeTime: 2
+  suspiciousAt: 0.35
+  forgetPerSecond: 0.25
+  walkNoise: 2.2
+  sprintNoise: 6.5
+  landNoise: 5
+  fightNoise: 9
+  breakNoise: 11
+  doorNoise: 3.5
+  warnRadius: 8
+  patrolShare: 0.5
+  patrolRadius: 6
+  patrolSpeed: 0.8
+  patrolAnimationSpeed: 0.65
+  waitAtSpot: {x: 2, y: 4.5}
+  guardLookEvery: {x: 3, y: 6}
+  turnSpeed: 120
+  activeDistance: 35
+  loseSightTime: 4
+  calledOverTime: 12
+  searchSpeed: 1.5
+  searchLookTime: 5
+  noiseLookTime: 3
+  sneakSpeed: 0.65
+  sneakHeight: 0.5
+  toughDamageShare: 0.5
+  toughWeaponMultiplier: 4
+  toughStagger: 1.2
+  signHeight: 0.42
+  signSize: 5.5
+  suspiciousColor: {r: 1, g: 0.85, b: 0.35, a: 1}
+  spottedColor: {r: 1, g: 0.2, b: 0.12, a: 1}
+  hintCount: 3

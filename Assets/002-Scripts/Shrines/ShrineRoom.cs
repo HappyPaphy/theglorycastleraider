@@ -13,6 +13,7 @@ public class ShrineRoom : MonoBehaviour
     {
         ShrineSettings settings = ShrineSettings.Load();
         if (settings == null) { return; }
+        using var dice = new CoopRandom("shrines", transform.position); // co-op: the same altars for everybody
 
         int floor = RoguelikeManager.instance != null ? RoguelikeManager.instance.dungeonIndex + 1 : 1;
 

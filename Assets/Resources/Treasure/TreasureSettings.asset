@@ -1,0 +1,99 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b89648dd18cd707489e91b109a312f29, type: 3}
+  m_Name: TreasureSettings
+  m_EditorClassIdentifier: Assembly-CSharp::TreasureSettings
+  regular:
+    displayName: Regular Treasure
+    description: A trinket worth a few coins. Sell it at a shop.
+    icon: {fileID: 21300000, guid: 371824b6e903cc34b9c0f8842478b424, type: 3}
+    color: {r: 0.78, g: 0.86, b: 0.95, a: 1}
+    sellValue: 20
+    shimmer: 0
+  gold:
+    displayName: Gold Treasure
+    description: Heavy and shiny. A shopkeeper will pay well for it.
+    icon: {fileID: 21300000, guid: bf9e65415909b62429e446e16f6b13f5, type: 3}
+    color: {r: 1, g: 0.82, b: 0.3, a: 1}
+    sellValue: 60
+    shimmer: 0
+  rainbow:
+    displayName: Rainbow Treasure
+    description: A rare prismatic gem. Worth a fortune at any shop.
+    icon: {fileID: 21300000, guid: cdfc9dba5319fab458efc555ed9a739e, type: 3}
+    color: {r: 1, g: 0.55, b: 0.95, a: 1}
+    sellValue: 200
+    shimmer: 1
+  items:
+  - {fileID: 11400000, guid: ae180a665adad114f8a6c126da417ab2, type: 2}
+  - {fileID: 11400000, guid: caa7002a070568143b0edff1e43ac118, type: 2}
+  - {fileID: 11400000, guid: 831ea83cb3022b54bba0253b6649913d, type: 2}
+  - {fileID: 11400000, guid: fa7573533f314dd4eac1f9566043cf1b, type: 2}
+  - {fileID: 11400000, guid: 97d8a03f7eb9b8e4691e27e6ff131415, type: 2}
+  - {fileID: 11400000, guid: 17e6705899150784c9a4af7f68a55c10, type: 2}
+  - {fileID: 11400000, guid: 1198cf160829fb742be452d7cb56f66f, type: 2}
+  - {fileID: 11400000, guid: ee0951b94a347ff46b94096d999714ef, type: 2}
+  - {fileID: 11400000, guid: ba18a89b57b9bf142a40eab4cb219293, type: 2}
+  - {fileID: 11400000, guid: 28e3f74e623477b4e91b38bb748ea4da, type: 2}
+  - {fileID: 11400000, guid: fe2cac833574fd840870d350244318fc, type: 2}
+  - {fileID: 11400000, guid: 3511ecf135510144a9ea0feea6b657ed, type: 2}
+  setGemValueMultiplier: 1.5
+  setGemIconSize: 0.28
+  combos:
+  - displayName: Pair
+    description: two matching gems
+    rule: 0
+    count: 2
+    gems: []
+    multiplier: 1.5
+  - displayName: Three of a Kind
+    description: three matching gems
+    rule: 0
+    count: 3
+    gems: []
+    multiplier: 2.5
+  - displayName: One of Each
+    description: a Regular, a Gold and a Rainbow gem
+    rule: 1
+    count: 2
+    gems: []
+    multiplier: 2
+  - displayName: Royal Set
+    description: Ruby + Sapphire + Diamond
+    rule: 2
+    count: 2
+    gems:
+    - {fileID: 11400000, guid: 17e6705899150784c9a4af7f68a55c10, type: 2}
+    - {fileID: 11400000, guid: 3511ecf135510144a9ea0feea6b657ed, type: 2}
+    - {fileID: 11400000, guid: 28e3f74e623477b4e91b38bb748ea4da, type: 2}
+    multiplier: 3
+  boxes:
+    rainbowChance: 0.25
+    goldChance: 1.5
+    regularChance: 6
+    rolls: 1
+  enemies:
+    rainbowChance: 0.4
+    goldChance: 2
+    regularChance: 8
+    rolls: 1
+  elites:
+    rainbowChance: 5
+    goldChance: 35
+    regularChance: 45
+    rolls: 2
+  bosses:
+    rainbowChance: 30
+    goldChance: 70
+    regularChance: 0
+    rolls: 2
+  pickupPrefab: {fileID: 5481020116781480920, guid: 4605d6efd41f2c344b175c54d0d61c8d, type: 3}
